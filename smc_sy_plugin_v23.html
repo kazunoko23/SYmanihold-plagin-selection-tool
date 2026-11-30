@@ -497,6 +497,14 @@ body{background:#e6ebf0;}
 .vdrag-ghost{background:#fff;border:1px solid #24527d;color:#24527d;font-size:12px;box-shadow:0 6px 18px rgba(20,30,40,.18);}
 a[href*="specs/manifold"][style*="background:#0d3458"]{background:#fff !important;color:#24527d !important;border:1px solid #c9d5e1;}
 a[href*="specs/manifold"][style*="background:#0d3458"]:hover{background:#eef2f6 !important;}
+
+/* 構成図の配線部: クリックで配線方式を変更 */
+.wblk-hit{fill:transparent;cursor:pointer;}
+.wblk-hit:hover{fill:rgba(36,82,125,.08);stroke:#24527d;stroke-width:1;stroke-dasharray:3 2;}
+.wctx-menu{min-width:220px;max-height:70vh;overflow-y:auto;}
+.wctx-cat{padding:6px 14px 2px;font-size:11px;color:var(--sub);font-family:var(--sans);}
+.wctx-menu .vctx-item.cur{color:#24527d;font-weight:700;}
+.wctx-menu .vctx-item.cur::after{content:'選択中';margin-left:auto;font-size:11px;font-weight:400;color:var(--sub);}
 </style>
 </head>
 <body>
@@ -595,6 +603,7 @@ a[href*="specs/manifold"][style*="background:#0d3458"]:hover{background:#eef2f6 
   <div class="vctx-sep"></div>
   <div class="vctx-item" id="vctx-del"    onclick="valveCtxDelete()"><span class="vctx-icon">✕</span>リセット</div>
 </div>
+<div id="wctx-menu" class="vctx-menu wctx-menu"></div>
 <!-- ─── Drag ghost ─── -->
 <div id="vdrag-ghost" class="vdrag-ghost"></div>
 
@@ -7992,6 +8001,9 @@ function renderSVG(noRecenter) {
       lbl3('配線部', '', '', '#7aaac8', '#5a8aac');
     }
   })();
+  // 配線部をクリック → 配線方式の切り替え（左の「配線方式」と同じ選択肢）
+  p.push('<rect class="wblk-hit" x="' + (siX - IO_W) + '" y="' + (SOL_Y - 2) + '" width="' + (BX - siX + IO_W) + '" height="' + (siH + 4)
+    + '" rx="4" onclick="showWiringMenu(event)"><title>クリックで配線方式を変更</title></rect>');
 
   // solenoid strip - valves area only (not over end plates)
   p.push(R(VX0, SOL_Y, totalVW, SOL_H, 0, C.sol));
@@ -10257,6 +10269,42 @@ function simplifySvgText() {
   var _r = renderSVG;
   renderSVG = function(){ var r = _r.apply(this, arguments); try { simplifySvgText(); } catch(e) {} return r; };
 })();
+
+// 構成図の配線部メニュー: 左の配線方式カードをそのまま並べる（選べるもの・名前は左と同じ）
+function showWiringMenu(ev) {
+  if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+  var menu = document.getElementById('wctx-menu'), body = document.getElementById('wiring-body');
+  if (!menu || !body) return;
+  var html = '', nodes = body.querySelectorAll('.wiring-section-label, .wc');
+  for (var i = 0; i < nodes.length; i++) {
+    var nd = nodes[i];
+    if (nd.classList.contains('wiring-section-label')) { html += '<div class="wctx-cat">' + nd.textContent + '</div>'; continue; }
+    if (nd.classList.contains('wc-na')) continue;
+    var id = nd.getAttribute('data-wid'), nm = nd.querySelector('.wc-name');
+    html += '<div class="vctx-item' + (id === S.wiring ? ' cur' : '') + '" onclick="pickWiringFromMenu(\'' + id + '\')">' + (nm ? nm.textContent : id) + '</div>';
+  }
+  html = html.replace(/<div class="wctx-cat">[^<]*<\/div>(?=<div class="wctx-cat">|$)/g, '');
+  if (!html) return;
+  menu.innerHTML = html;
+  menu.classList.add('open');
+  var x = ev ? ev.clientX : 100, y = ev ? ev.clientY : 100;
+  var r = menu.getBoundingClientRect();
+  menu.style.left = Math.max(8, Math.min(x, window.innerWidth - r.width - 8)) + 'px';
+  menu.style.top = Math.max(8, Math.min(y, window.innerHeight - r.height - 8)) + 'px';
+}
+function hideWiringMenu() { var m = document.getElementById('wctx-menu'); if (m) m.classList.remove('open'); }
+function pickWiringFromMenu(id) {
+  hideWiringMenu();
+  if (id !== S.wiring) setWiring(id);
+  // 詳細（コネクタ・SIユニット等）は左のステップで選ぶ
+  var s5 = document.getElementById('step5-wrap');
+  jumpToStep(s5 && s5.style.display !== 'none' ? 5 : 4);
+}
+document.addEventListener('mousedown', function(e){
+  var m = document.getElementById('wctx-menu');
+  if (m && m.classList.contains('open') && !m.contains(e.target)) hideWiringMenu();
+});
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape') hideWiringMenu(); });
 </script>
 </body>
 </html>
