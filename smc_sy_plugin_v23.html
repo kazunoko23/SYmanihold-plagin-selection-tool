@@ -7828,7 +7828,7 @@ function renderSVG(noRecenter) {
   var V2_H   = ROW_H*2 + FBASE_H;
   var V2_LBL = V2_TOP - 10 - SP_H;
 
-  var TOTAL_H = V2_TOP + V2_H + 52 + (spMax > 0 ? 13 : 0);  // v16: スペーサ凡例の2行目
+  var TOTAL_H = V2_TOP + V2_H + 16;  // 寸法線・凡例は表示しない
 
   var typ  = getTypeNum();
   var wDef = WIRING_DEFS.find(function(x){ return x.id===S.wiring; });
@@ -8153,13 +8153,6 @@ function renderSVG(noRecenter) {
       p.push(R(vx+4,BODY_Y+BODY_H-10,VW-8,7,2,barCol));
     }
 
-    // ── A2: ソレノイド点数チップ（上部）──
-    if(!isSlotOpt&&!isBlank){
-      var ptsChip=(vType==='single')?'1':'2';
-      p.push(R(vcx-6,SOL_Y-11,12,9,4.5,ptsChip==='1'?'#e2eef8':'#fde8d8',ptsChip==='1'?'#7aa8d0':'#d09060',0.7));
-      p.push(Tx(vcx,SOL_Y-4.2,ptsChip,5.8,ptsChip==='1'?'#2a5a8a':'#a05820'));
-    }
-
     // selection ring
     if(isSel) p.push(R(vx,SOL_Y,VW,SOL_H+BODY_H,0,'none','#2a70c8',2));
 
@@ -8402,51 +8395,6 @@ function renderSVG(noRecenter) {
   }
 
   // （旧「DIN RAIL (option)」の常時描画は削除 — 取付方法選択時のみ上面図側に描画）
-
-  // ── C2: 寸法参考線（バルブ搭載部＝カタログ寸法式のピッチ×連数）──
-  if (S.base !== 'mixed') {
-    var pitchMm = ({ '3': 10.5, '5': 16, '7': 19 })[S.series];
-    if (pitchMm) {
-      var dimY = V2_TOP + V2_H + 13;
-      p.push(L(VX0, dimY, VX0+totalVW, dimY, '#8a9ab0', 0.8));
-      p.push(L(VX0, dimY-3.5, VX0, dimY+3.5, '#8a9ab0', 0.8));
-      p.push(L(VX0+totalVW, dimY-3.5, VX0+totalVW, dimY+3.5, '#8a9ab0', 0.8));
-      p.push(JTx(VX0+totalVW/2, dimY-3,
-        'バルブ搭載部 ' + (pitchMm*n).toFixed(1) + 'mm（ピッチ' + pitchMm + '×' + n + '連）＋配線部・エンド分',
-        5.5, '#5a6a80'));
-    }
-  } else {
-    p.push(JTx(VX0, V2_TOP+V2_H+13, '※混合取付: SY大小バルブ混載（図は等幅表示）', 5.5, '#5a6a80', 'start'));
-  }
-
-  // ── D2: 凡例 ──
-  (function drawLegend(){
-    var lgY = V2_TOP + V2_H + 27;
-    var lx = BX;
-    function swatch(w2, h2, fill, stroke) { var s = R(lx, lgY-h2+1, w2, h2, 1, fill, stroke, 0.5); lx += w2 + 3; return s; }
-    function ltext(t) { var s = JTx(lx, lgY, t, 5.5, '#5a6a80', 'start'); lx += t.length * 5.8 + 10; return s; }
-    p.push(JTx(lx, lgY, '凡例:', 6, C.sub, 'start')); lx += 26;
-    p.push(swatch(10, 5, 'rgba(70,140,220,0.55)')); p.push(ltext('P供給'));
-    p.push(swatch(10, 5, 'rgba(220,110,70,0.5)')); p.push(ltext('E排気'));
-    p.push(swatch(4, 8, '#e02020')); p.push(ltext('回路分断'));
-    p.push(swatch(9, 8, '#e2eef8', '#7aa8d0')); p.push(ltext('1=シングル配線'));
-    p.push(swatch(9, 8, '#fde8d8', '#d09060')); p.push(ltext('2=ダブル配線(2点)'));
-    p.push(Ci(lx+3, lgY-3, 3, '#35d07a')); lx += 9; p.push(ltext('ランプ付'));
-    p.push(Ci(lx+4, lgY-3, 4.5, '#5a4a90', '#9a8ad0', 0.8)); p.push(Tx(lx+4, lgY-0.8, 'C', 4.5, '#efe8ff')); lx += 12; p.push(ltext('3位置センタ種別'));
-    p.push(swatch(10, 8, '#95a5b2')); p.push(ltext('ブランキング'));
-    if (spMax > 0) {
-      lgY += 13; lx = BX + 26;   // 2行目（スペーサ類）
-      var used = {};
-      spStacks.forEach(function(st){ st.forEach(function(ly){ used[ly.k] = 1; }); });
-      ['sup','exh','reduc','perf','stop'].forEach(function(k){
-        if (!used[k]) return;
-        var c = { sup:['#d6e6f7','#4a7fb5','P′ 単独SUPスペーサ'], exh:['#f8e2d6','#c06a3a','E′ 単独EXHスペーサ'],
-                  reduc:['#e4eef0','#4f8a92','スペーサ形減圧弁'], perf:['#ece6f4','#7a62a8','PF パーフェクトスペーサ'],
-                  stop:['#e6efe2','#5c8a4c','STOP ストップ弁スペーサ'] }[k];
-        p.push(swatch(10, 8, c[0], c[1])); p.push(ltext(c[2]));
-      });
-    }
-  })();
 
   // ── 増連＋ボタン（右エンドプレートの右横・クリックで1連追加）──
   (function(){
