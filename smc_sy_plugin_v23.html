@@ -487,6 +487,16 @@ body{background:#e6ebf0;}
 .vap-pn.vap-blank{color:#94a3b8;}
 /* 左側ステップ: 未選択の注記 */
 .step-val.sv-unset{color:#d9480f;font-weight:700;}
+
+/* 右クリックメニュー・ドラッグ表示・公式仕様書ページへのリンク: 白地に統一 */
+.vctx-menu{background:#fff;border:1px solid #c9d5e1;box-shadow:0 8px 24px rgba(20,30,40,.18);}
+.vctx-item{color:#1f2a36;font-family:var(--sans);font-size:13px;}
+.vctx-item:hover:not(.disabled){background:#eef2f6;color:#24527d;}
+.vctx-sep{background:#e3e8ee;}
+.vctx-icon{color:var(--sub);}
+.vdrag-ghost{background:#fff;border:1px solid #24527d;color:#24527d;font-size:12px;box-shadow:0 6px 18px rgba(20,30,40,.18);}
+a[href*="specs/manifold"][style*="background:#0d3458"]{background:#fff !important;color:#24527d !important;border:1px solid #c9d5e1;}
+a[href*="specs/manifold"][style*="background:#0d3458"]:hover{background:#eef2f6 !important;}
 </style>
 </head>
 <body>
@@ -8158,40 +8168,6 @@ function renderSVG(noRecenter) {
 
     p.push('</g>');
   }
-
-  // ── B1: P/E系統帯（供給P=青 / 排気E=橙）と回路分断の可視化 ──
-  // バルブ描画の後に重ねることで、単独ブロック/ブロッキングディスクによる系統分断が見える
-  var pBandY = BASE_Y + 4, eBandY = BASE_Y + BASE_H - 8, bandH = 4;
-  p.push('<g style="pointer-events:none;">');
-  p.push(R(BX+3, pBandY, BW-6, bandH, 2, 'rgba(70,140,220,0.55)'));
-  p.push(R(BX+3, eBandY, BW-6, bandH, 2, 'rgba(220,110,70,0.5)'));
-  p.push(Tx(BX+10, pBandY+3.4, 'P', 4.5, '#cfe4ff'));
-  p.push(Tx(BX+10, eBandY+3.4, 'E', 4.5, '#ffd8c8'));
-  for (var bi = 0; bi < n; bi++) {
-    var bOpt = getValveSpec(bi).manifoldOpt || {};
-    var bx0 = VX0 + bi * VW;
-    // ブロッキングディスク: 連の境界（D側寄り）で系統を分断
-    if (bOpt.blockingDiscSup) {
-      p.push(R(bx0-1.5, pBandY-1.5, 3, bandH+3, 0, '#e02020'));
-    }
-    if (bOpt.blockingDiscExh) {
-      p.push(R(bx0-1.5, eBandY-1.5, 3, bandH+3, 0, '#e02020'));
-    }
-    // 単独SUP./EXH.ブロック: そのスロットで帯を切り、新規供給/排気点を示す
-    if (bOpt.slot === 'sup_block') {
-      p.push(R(bx0+1, pBandY-1, VW-2, bandH+2, 0, '#2c5a86'));
-      p.push(R(bx0-1.5, pBandY-1.5, 3, bandH+3, 0, '#e02020'));
-      p.push(R(bx0+VW-1.5, pBandY-1.5, 3, bandH+3, 0, '#e02020'));
-      p.push(Ci(bx0+VW/2, pBandY+bandH/2, 3, C.pPort, '#fff', 0.6));
-    }
-    if (bOpt.slot === 'exh_block') {
-      p.push(R(bx0+1, eBandY-1, VW-2, bandH+2, 0, '#8a4c32'));
-      p.push(R(bx0-1.5, eBandY-1.5, 3, bandH+3, 0, '#e02020'));
-      p.push(R(bx0+VW-1.5, eBandY-1.5, 3, bandH+3, 0, '#e02020'));
-      p.push(Ci(bx0+VW/2, eBandY+bandH/2, 3, C.ePort, '#fff', 0.6));
-    }
-  }
-  p.push('</g>');
 
   // port holes in port strip (top view)
   for(var ip=0;ip<n;ip++){
