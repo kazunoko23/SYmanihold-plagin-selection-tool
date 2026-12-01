@@ -2172,7 +2172,9 @@ function renderWiring() {
   }
 
   const cats = {};
-  WIRING_DEFS.forEach(w => { if(!cats[w.cat]) cats[w.cat]=[]; cats[w.cat].push(w); });
+  // 生産中止予定の配線方式（EX500・EX250）は新規には選ばせない。品番から逆引き・保存データの読込で選ばれているときだけ表示
+  const RETIRED_WIRINGS = ['ex500', 'ex250'];
+  WIRING_DEFS.forEach(w => { if (RETIRED_WIRINGS.indexOf(w.id) >= 0 && S.wiring !== w.id) return; if(!cats[w.cat]) cats[w.cat]=[]; cats[w.cat].push(w); });
 
   let html = '';
   for (const [cat, items] of Object.entries(cats)) {
