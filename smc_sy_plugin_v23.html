@@ -522,6 +522,26 @@ a[href*="specs/manifold"][style*="background:#0d3458"]:hover{background:#eef2f6 
 .step-float-hdr button{border:none;background:none;color:var(--sub);font-size:14px;cursor:pointer;}
 .step-float-body{overflow-y:auto;padding:4px 0 8px;}
 .step-moved{padding:8px 14px;font-size:12px;color:var(--sub);}
+
+/* バルブ編集: 上部に図・品番入力・仕様のまとめ。選択中のボタンは紺の塗りをやめて淡色＋紺枠 */
+.ve-head{display:grid;grid-template-columns:76px 1fr;gap:6px 12px;align-items:start;margin:2px 0 10px;padding:10px;border:1px solid #d9e1ea;border-radius:8px;background:#f7f9fb;}
+.ve-head-fig svg{display:block;}
+.ve-head-lbl{display:block;font-size:11px;color:var(--sub);margin-bottom:3px;}
+.ve-pn-input{width:100%;box-sizing:border-box;font-family:var(--mono);font-size:16px;font-weight:700;color:#1f2a36;padding:6px 8px;border:1px solid #c9d5e1;border-radius:6px;background:#fff;}
+.ve-pn-input:focus{outline:none;border-color:#24527d;box-shadow:0 0 0 2px rgba(36,82,125,.15);}
+.ve-pn-input.bad{border-color:#c0392b;}
+.ve-pn-msg{min-height:16px;font-size:11px;line-height:1.5;margin-top:3px;color:var(--sub);}
+.ve-pn-msg.ok{color:#2f7a4f;} .ve-pn-msg.ng{color:#c0392b;}
+.ve-head-act{display:flex;align-items:center;gap:6px;margin-top:2px;}
+.ve-mini-btn{border:1px solid #c9d5e1;background:#fff;color:#24527d;border-radius:4px;font-size:12px;padding:2px 10px;cursor:pointer;}
+.ve-mini-btn:hover{background:#eef2f6;}
+.ve-head-tags{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:4px;}
+.ve-tag{font-size:11px;padding:1px 8px;border-radius:10px;border:1px solid #d9e1ea;background:#fff;color:#33475b;}
+.ve-tag.k{border-color:currentColor;font-weight:700;}
+#vepane-ind .ve-pn-box{display:none;}
+.ve-btn.sel,.ve-tab.active,.vp-type-btn.vp-active{background:#e6eef6 !important;color:#24527d !important;border-color:#24527d !important;font-weight:700;}
+#eport-combined-badge{background:#eef2f6 !important;border:1px solid #c9d5e1;}
+#eport-combined-badge *{color:#24527d !important;}
 </style>
 </head>
 <body>
@@ -957,6 +977,17 @@ a[href*="specs/manifold"][style*="background:#0d3458"]:hover{background:#eef2f6 
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;">
         <div style="font-size:11px;font-weight:700;color:var(--blue2);" id="ve-title">バルブ 1連目</div>
         <button onclick="deselectValve()" style="border:none;background:rgba(45,123,212,.1);color:var(--blue);border-radius:4px;font-size:10px;font-weight:700;cursor:pointer;padding:2px 7px;">✕ 解除</button>
+      </div>
+      <div class="ve-head" id="ve-head">
+        <div class="ve-head-fig" id="ve-head-fig"></div>
+        <div class="ve-head-main">
+          <label class="ve-head-lbl" for="ve-pn-input">バルブ品番（入力して Enter で反映）</label>
+          <input id="ve-pn-input" class="ve-pn-input" type="text" spellcheck="false" autocomplete="off"
+            oninput="vePnTyping()" onkeydown="if(event.key==='Enter'){event.preventDefault();vePnCommit();}" onblur="vePnCommit()">
+          <div class="ve-pn-msg" id="ve-pn-msg"></div>
+          <div class="ve-head-act"><span id="ve-head-web"></span><button type="button" class="ve-mini-btn" onclick="vecopypn()">コピー</button></div>
+        </div>
+        <div class="ve-head-tags" id="ve-head-tags"></div>
       </div>
       <div class="ve-tab-bar">
         <div class="ve-tab active" id="vetab-ind"  onclick="veSetTab('ind')">個別設定</div>
@@ -10474,6 +10505,109 @@ function openStepFloat(n, ev) {
   f.style.left = Math.max(8, Math.min(x + 12, window.innerWidth - r.width - 8)) + 'px';
   f.style.top = Math.max(8, Math.min(y - 40, window.innerHeight - r.height - 8)) + 'px';
 }
+
+// ─── バルブ編集の上部（図・品番の直接入力・仕様のまとめ）───
+var VE_TYPE_NAME = { single:'2位置シングル', double:'2位置ダブル', '3cs':'3位置クローズドセンタ', '3es':'3位置エキゾーストセンタ', '3ps':'3位置プレッシャセンタ',
+  '4pos':'4位置デュアル3ポート N.C./N.C.', dual:'4位置デュアル3ポート N.O./N.O.', '3port':'4位置デュアル3ポート N.C./N.O.', blank:'ブランキングプレート' };
+var VE_MARK = { single:'S', double:'D', '3cs':'CC', '3es':'EC', '3ps':'PC', '4pos':'4A', dual:'4B', '3port':'4C' };
+var VE_TINT = { '3cs':['#e6e0f7','#6b46d6'], '3es':['#f7e4d8','#d9692b'], '3ps':['#dcf0e3','#22a35a'] };
+var VE_LAMP = { '':'保護回路なし', R:'サージのみ（無極性）', U:'ランプ・サージ（無極性）', S:'サージのみ（プラスコモン）', Z:'ランプ・サージ（プラスコモン）', NS:'サージのみ（マイナスコモン）', NZ:'ランプ・サージ（マイナスコモン）' };
+var VE_MAN = { '':'ノンロックプッシュ', D:'プッシュターン（ドライバ）', E:'プッシュターン（手動）', F:'スライドロック', G:'安全スライドロック（-X13）' };
+function veHeadFig(idx) {
+  var sp = getValveSpec(idx), t = S.valveTypes[idx] || sp.type || 'single', o = sp.manifoldOpt || {};
+  var W = 70, H = 118, ln = '#5d7388', s = [];
+  function R(x,y,w,h,rx,f,st,sw){ return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+(rx||0)+'" fill="'+f+'" stroke="'+(st||'none')+'" stroke-width="'+(sw||1)+'"/>'; }
+  function C(x,y,r,f,st,sw){ return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+f+'" stroke="'+(st||'none')+'" stroke-width="'+(sw||1)+'"/>'; }
+  if (o.slot || t === 'blank') {
+    s.push(R(10,20,50,80,3,'#e9edf1','#7d8fa1',1.2)); s.push(C(35,30,2.5,'#fff','#7d8fa1')); s.push(C(35,90,2.5,'#fff','#7d8fa1'));
+  } else {
+    var two = t !== 'single', tint = VE_TINT[t] || ['#dfe7ef', ln];
+    // ソレノイド（上）: ダブル系は2つ
+    if (two) { s.push(R(6,4,28,20,3,'#c9d6e2',ln,1.1)); s.push(R(36,4,28,20,3,'#c9d6e2',ln,1.1)); }
+    else s.push(R(10,4,50,20,3,'#c9d6e2',ln,1.1));
+    if (sp.lamp && /U|Z/.test(sp.lamp)) { s.push(C(two?28:52,10,2.8,'#35d07a')); if (two) s.push(C(58,10,2.8,'#e0a030')); }
+    if (sp.coil === 'T') s.push(R(9,15,10,7,2,'#fff','#2f7a4f',0.9));
+    // 本体
+    s.push(R(6,26,58,86,4,tint[0],tint[1],1.3));
+    s.push(C(35,36,3.2,'#fff',ln,1));                                   // マニュアル
+    if (sp.manual) s.push(R(31,32,8,8,1.5,'none','#33475b',1.1));
+    if (sp.seal === '1') s.push(R(9,44,52,5,1.5,'#cfd8e1','#8a9aaa',0.7)); // メタルシール
+    if (sp.pilot === 'R') s.push('<path d="M64 26 l-12 0 l12 12 z" fill="#d8b020"/>'); // 外部パイロット
+    var up = (S.pipe === '上配管') || sp.rtop === 'R1';
+    if (up) { [23,47].forEach(function(x){ s.push(C(x,62,8,'#fff',ln,1.2)); s.push(C(x,62,3.5,'#e3e9ef',ln,0.8)); }); }
+    var m = VE_MARK[t] || '', bw = m.length > 1 ? 30 : 22, by = up ? 92 : 74, col = VE_TINT[t] ? tint[1] : '#33475b';
+    s.push(R(35-bw/2,by-11,bw,22,11,'#fff',col,1.3));
+    s.push('<text x="35" y="'+(by+5)+'" text-anchor="middle" font-size="14" font-weight="700" fill="'+col+'" font-family="Noto Sans JP,sans-serif">'+m+'</text>');
+  }
+  return '<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'">'+s.join('')+'</svg>';
+}
+function veHeadTags(idx) {
+  var sp = getValveSpec(idx), t = S.valveTypes[idx] || sp.type || 'single', o = sp.manifoldOpt || {}, tg = [];
+  var col = VE_TINT[t] ? VE_TINT[t][1] : '#24527d';
+  if (o.slot) return '<span class="ve-tag k" style="color:#24527d">' + (({blanking:'ブランキング',out_blanking:'出力付ブランキング',sup_block:'単独SUPブロック',exh_block:'単独EXHブロック'})[o.slot] || o.slot) + '</span>';
+  tg.push('<span class="ve-tag k" style="color:'+col+'">' + (VE_TYPE_NAME[t] || t) + '</span>');
+  if (t === 'blank') return tg.join('');
+  if (sp.special === 'residual') tg.push('<span class="ve-tag">残圧排気弁付</span>');
+  if (sp.special === 'vacuum') tg.push('<span class="ve-tag">絞り弁付真空破壊</span>');
+  if (sp.special === 'pressure') tg.push('<span class="ve-tag">圧力センサ付</span>');
+  if (sp.seal != null && !_formIsJsyVe()) tg.push('<span class="ve-tag">' + (sp.seal === '1' ? 'メタルシール' : '弾性体シール') + '</span>');
+  if (sp.pilot === 'R') tg.push('<span class="ve-tag">外部パイロット</span>');
+  if (sp.backpress === 'H') tg.push('<span class="ve-tag">背圧防止弁内蔵</span>');
+  if (sp.pilotOpt === 'B') tg.push('<span class="ve-tag">高速応答</span>');
+  if (sp.pilotOpt === 'K') tg.push('<span class="ve-tag">高圧</span>');
+  if (sp.coil === 'T') tg.push('<span class="ve-tag">節電回路</span>');
+  tg.push('<span class="ve-tag">' + (VE_LAMP[sp.lamp || ''] || ('ランプ・サージ ' + sp.lamp)) + '</span>');
+  tg.push('<span class="ve-tag">' + (VE_MAN[sp.manual || ''] || sp.manual) + '</span>');
+  if (sp.rtop === 'R1') tg.push('<span class="ve-tag">上配管形（-R1）</span>');
+  if (sp.fluoroRubber) tg.push('<span class="ve-tag">主弁ふっ素ゴム（-X90）</span>');
+  return tg.join('');
+}
+function _formIsJsyVe() { return /JSY/.test((document.querySelector('.tb-title') || {}).textContent || ''); }
+function veHeadRender(idx) {
+  if (idx == null || idx < 0) return;
+  var fig = document.getElementById('ve-head-fig'), tags = document.getElementById('ve-head-tags'), inp = document.getElementById('ve-pn-input');
+  if (!fig) return;
+  var pn = String(getValvePN(idx) || '');
+  fig.innerHTML = veHeadFig(idx);
+  tags.innerHTML = veHeadTags(idx);
+  if (inp && document.activeElement !== inp) { inp.value = pn.replace(/（[^）]*）/g, ''); inp.classList.remove('bad'); var m = document.getElementById('ve-pn-msg'); if (m) { m.textContent = ''; m.className = 've-pn-msg'; } }
+  var w = document.getElementById('ve-head-web'); if (w && typeof webBtn === 'function') w.innerHTML = webBtn(pn.replace(/（[^）]*）/g, ''));
+}
+function vePnTyping() {
+  var inp = document.getElementById('ve-pn-input'), m = document.getElementById('ve-pn-msg');
+  var v = (inp.value || '').trim();
+  if (!v) { m.textContent = ''; m.className = 've-pn-msg'; inp.classList.remove('bad'); return; }
+  var r = parseValvePNText(v);
+  if (!r || r.error) { m.textContent = (r && r.error) || '解釈できません'; m.className = 've-pn-msg ng'; inp.classList.add('bad'); }
+  else if (r.series && String(r.series) !== String(S.series) && !(S.base === 'mixed' && typeof mixSmallSeries === 'function' && r.series === mixSmallSeries())) { m.textContent = 'シリーズが違う（マニホールドは ' + S.series + '000）'; m.className = 've-pn-msg ng'; inp.classList.add('bad'); }
+  else { m.textContent = 'Enter で反映'; m.className = 've-pn-msg ok'; inp.classList.remove('bad'); }
+}
+function vePnCommit() {
+  var idx = _vpIdx, inp = document.getElementById('ve-pn-input'), m = document.getElementById('ve-pn-msg');
+  if (idx < 0 || !inp) return;
+  var v = (inp.value || '').trim(), cur = String(getValvePN(idx) || '').replace(/（[^）]*）/g, '');
+  if (!v || v.toUpperCase() === cur.toUpperCase()) return;
+  var r = parseValvePNText(v);
+  if (!r || r.error) { vePnTyping(); return; }
+  // 品番から逆引きと同じ処理で、この連だけ反映（他の連は解釈できない行として読み飛ばされる）
+  var lines = []; for (var i = 0; i < S.valveCount; i++) lines.push(i === idx ? v : '__keep__');
+  var keep = new Set(_touchedValves);
+  var res = applyValveCsv(lines.join('\n'));
+  _touchedValves = keep; _touchedValves.add(idx);
+  var mine = (res.report || []).filter(function(x){ return x.indexOf((idx + 1) + '連目') === 0; });
+  inp.blur();
+  if (typeof renderVeIndBody === 'function') renderVeIndBody(idx);
+  renderSVG(true);
+  veHeadRender(idx);
+  if (mine.length) { m.textContent = mine.join(' / '); m.className = 've-pn-msg ng'; }
+  else { m.textContent = '✓ 反映しました'; m.className = 've-pn-msg ok'; }
+}
+(function(){
+  var _u = updateVePn;
+  updateVePn = function(idx){ var r = _u.apply(this, arguments); try { veHeadRender(idx); } catch(e) {} return r; };
+  var _o = openValvePopover;
+  openValvePopover = function(idx){ var r = _o.apply(this, arguments); try { veHeadRender(idx); } catch(e) {} return r; };
+})();
 </script>
 </body>
 </html>
