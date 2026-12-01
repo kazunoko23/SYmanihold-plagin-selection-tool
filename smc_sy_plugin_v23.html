@@ -508,6 +508,12 @@ a[href*="specs/manifold"][style*="background:#0d3458"]:hover{background:#eef2f6 
 .wctx-cat{padding:6px 14px 2px;font-size:11px;color:var(--sub);font-family:var(--sans);}
 .wctx-menu .vctx-item.cur{color:#24527d;font-weight:700;}
 .wctx-menu .vctx-item.cur::after{content:'選択中';margin-left:auto;font-size:11px;font-weight:400;color:var(--sub);}
+
+/* 公式仕様書: 今の構成に合う仕様書のダウンロード */
+.ofm-dl{margin:-4px 0 10px;font-size:12px;color:var(--sub);line-height:1.8;}
+.ofm-dl a{display:inline-block;margin:2px 6px 2px 0;padding:3px 10px;border:1px solid #c9d5e1;border-radius:4px;background:#fff;color:#24527d;text-decoration:none;font-family:var(--mono);font-size:12px;}
+.ofm-dl a:hover{background:#eef2f6;}
+.ofm-dl .k{font-family:var(--sans);font-size:11px;color:var(--sub);margin-left:4px;}
 </style>
 </head>
 <body>
@@ -532,11 +538,12 @@ a[href*="specs/manifold"][style*="background:#0d3458"]:hover{background:#eef2f6 
       style="display:block;text-align:center;margin-bottom:10px;padding:8px 10px;background:#0d3458;color:#7dd3fc;border-radius:6px;font-size:11px;font-weight:800;text-decoration:none;">
       🌐 SMC公式仕様書ダウンロードページを開く（SYプラグイン）↗
     </a>
+    <div id="ofm-dl" class="ofm-dl"></div>
     <div id="official-drop-zone"
       onclick="document.getElementById('official-form-input').click()"
       style="border:2.5px dashed #0d7a4f;border-radius:10px;background:#f2fbf7;padding:26px 16px;text-align:center;cursor:pointer;transition:all .15s;">
       <div style="font-size:26px;">📄⬇</div>
-      <div style="font-size:13px;font-weight:800;color:#0d7a4f;margin-top:4px;">ここに公式仕様書 .xlsx をドラッグ＆ドロップ</div>
+      <div style="font-size:13px;font-weight:800;color:#0d7a4f;margin-top:4px;">ここに公式仕様書（.zip のままでも可）をドラッグ＆ドロップ</div>
       <div style="font-size:10px;color:#4a7a63;margin-top:5px;line-height:1.8;">
         またはこの枠を<b>クリックしてファイルを選択</b> ／ エクスプローラーでファイルをコピーして <b>Ctrl＋V で貼り付け</b>
       </div>
@@ -621,7 +628,7 @@ a[href*="specs/manifold"][style*="background:#0d3458"]:hover{background:#eef2f6 
     <button class="btn-top btn-excel" id="official-form-btn" onclick="showOfficialFormModal()"
       title="SMC公式のマニホールド仕様書Excel（SS5Y□-□□.xlsx）に現在の選定内容を自動記入します"
       style="background:#0d7a4f;margin-left:6px;">公式仕様書に記入</button>
-    <input type="file" id="official-form-input" accept=".xlsx" style="display:none;" onchange="fillOfficialSpecForm(this.files[0]);this.value='';">
+    <input type="file" id="official-form-input" accept=".xlsx,.zip" style="display:none;" onchange="fillOfficialSpecForm(this.files[0]);this.value='';">
     <button class="btn-top btn-excel" onclick="showReversePNModal()" style="background:#7c4a0d;margin-left:6px;"
       title="マニホールド品番とバルブ品番リスト（CSV・D側が1行目）から選定内容を復元します">品番から逆引き</button>
     <button class="btn-top btn-excel" onclick="exportEditorJSON()" style="background:#2c5f8a;margin-left:6px;">回路図JSON</button>
@@ -10324,6 +10331,88 @@ document.addEventListener('mousedown', function(e){
   if (m && m.classList.contains('open') && !m.contains(e.target)) hideWiringMenu();
 });
 document.addEventListener('keydown', function(e){ if (e.key === 'Escape') hideWiringMenu(); });
+
+// 公式仕様書（SMC 仕様書ページの zip）: 今の構成に合うものを並べる。一覧は SMC の仕様書ページ（2026-12-01 取得）
+var SMC_FORM_ZIPS = ["25A-SS5Y5-10F.zip", "25A-SS5Y5-10S(EX260).zip", "25A-SS5Y5-10S4.zip", "SMC-SS5Y3-10-1.zip", "SMC-SS5Y3-10S3-d.zip", "SMC-SS5Y3-10S4-d.zip", "SMC-SS5Y3-10S6-1.zip", "SMC-SS5Y3-10S8_EX180-a.zip", "SMC-SS5Y3-10SA2-d.zip", "SMC-SS5Y3-10SEC-X1100.zip", "SMC-SS5Y3-10SW_EXW.zip", "SMC-SS5Y3-10S_EX250-d.zip", "SMC-SS5Y3-10S_EX260-2.zip", "SMC-SS5Y3-12-2.zip", "SMC-SS5Y3-12S3-d.zip", "SMC-SS5Y3-12S4-d.zip", "SMC-SS5Y3-12S6-2.zip", "SMC-SS5Y3-12S8_EX180.zip", "SMC-SS5Y3-12SA2-d.zip", "SMC-SS5Y3-12SEC-X1100.zip", "SMC-SS5Y3-12SW_EXW.zip", "SMC-SS5Y3-12S_EX250-d.zip", "SMC-SS5Y3-12S_EX260-3.zip", "SMC-SS5Y3-50-d.zip", "SMC-SS5Y3-50S5-d.zip", "SMC-SS5Y3-51-d.zip", "SMC-SS5Y3-51S5-d.zip", "SMC-SS5Y3-52-d.zip", "SMC-SS5Y3-52S5-d.zip", "SMC-SS5Y5-10-1.zip", "SMC-SS5Y5-10S3-d.zip", "SMC-SS5Y5-10S4-d.zip", "SMC-SS5Y5-10S6-1.zip", "SMC-SS5Y5-10S8_EX180-a.zip", "SMC-SS5Y5-10SA2-d.zip", "SMC-SS5Y5-10SA3-a.zip", "SMC-SS5Y5-10SEC-X1100.zip", "SMC-SS5Y5-10SW_EXW.zip", "SMC-SS5Y5-10S_EX250-d.zip", "SMC-SS5Y5-10S_EX260-3.zip", "SMC-SS5Y5-11-2.zip", "SMC-SS5Y5-11S3-d.zip", "SMC-SS5Y5-11S4-d.zip", "SMC-SS5Y5-11S6-1.zip", "SMC-SS5Y5-11S8_EX180.zip", "SMC-SS5Y5-11SA2-d.zip", "SMC-SS5Y5-11SEC-X1100.zip", "SMC-SS5Y5-11SW_EXW.zip", "SMC-SS5Y5-11S_EX250-d.zip", "SMC-SS5Y5-11S_EX260-2.zip", "SMC-SS5Y5-12-1.zip", "SMC-SS5Y5-12S3-d.zip", "SMC-SS5Y5-12S4-d.zip", "SMC-SS5Y5-12S6-1.zip", "SMC-SS5Y5-12S8_EX180.zip", "SMC-SS5Y5-12SA2-d.zip", "SMC-SS5Y5-12SEC-X1100.zip", "SMC-SS5Y5-12SW_EXW.zip", "SMC-SS5Y5-12S_EX250-d.zip", "SMC-SS5Y5-12S_EX260-2.zip", "SMC-SS5Y5-50-d.zip", "SMC-SS5Y5-50S5-d.zip", "SMC-SS5Y5-51-d.zip", "SMC-SS5Y5-51S5-d.zip", "SMC-SS5Y5-52-d.zip", "SMC-SS5Y5-52S5-d.zip", "SMC-SS5Y5-M10-1.zip", "SMC-SS5Y5-M10S3-d.zip", "SMC-SS5Y5-M10S4-d.zip", "SMC-SS5Y5-M10S6-1.zip", "SMC-SS5Y5-M10S8_EX180.zip", "SMC-SS5Y5-M10SA2-d.zip", "SMC-SS5Y5-M10SW_EXW.zip", "SMC-SS5Y5-M10S_EX250-d.zip", "SMC-SS5Y5-M10S_EX260-2.zip", "SMC-SS5Y5-M11-1.zip", "SMC-SS5Y5-M11S3-d.zip", "SMC-SS5Y5-M11S4-d.zip", "SMC-SS5Y5-M11S6-1.zip", "SMC-SS5Y5-M11S8_EX180.zip", "SMC-SS5Y5-M11SA2-d.zip", "SMC-SS5Y5-M11SW_EXW.zip", "SMC-SS5Y5-M11S_EX250-d.zip", "SMC-SS5Y5-M11S_EX260-2.zip", "SMC-SS5Y5-M12-2.zip", "SMC-SS5Y5-M12S3-d.zip", "SMC-SS5Y5-M12S4-d.zip", "SMC-SS5Y5-M12S6-1.zip", "SMC-SS5Y5-M12SA2-d.zip", "SMC-SS5Y5-M12SW_EXW.zip", "SMC-SS5Y5-M12S_EX180.zip", "SMC-SS5Y5-M12S_EX250-d.zip", "SMC-SS5Y5-M12S_EX260-2.zip", "SMC-SS5Y7-10-1.zip", "SMC-SS5Y7-10S3-d.zip", "SMC-SS5Y7-10S4-e.zip", "SMC-SS5Y7-10S6-1.zip", "SMC-SS5Y7-10S8_EX180.zip", "SMC-SS5Y7-10SA2-d.zip", "SMC-SS5Y7-10SEC-X1100.zip", "SMC-SS5Y7-10SW_EXW.zip", "SMC-SS5Y7-10S_EX250-d.zip", "SMC-SS5Y7-10S_EX260-2.zip", "SMC-SS5Y7-11-1.zip", "SMC-SS5Y7-11S3-d.zip", "SMC-SS5Y7-11S4-d.zip", "SMC-SS5Y7-11S6-1.zip", "SMC-SS5Y7-11S8_EX180.zip", "SMC-SS5Y7-11SA2-d.zip", "SMC-SS5Y7-11SEC-X1100.zip", "SMC-SS5Y7-11SW_EXW.zip", "SMC-SS5Y7-11S_EX250-d.zip", "SMC-SS5Y7-11S_EX260-2.zip", "SMC-SS5Y7-12-2.zip", "SMC-SS5Y7-12S3-d.zip", "SMC-SS5Y7-12S4-d.zip", "SMC-SS5Y7-12S6-1.zip", "SMC-SS5Y7-12S8_EX180.zip", "SMC-SS5Y7-12SA2-d.zip", "SMC-SS5Y7-12SEC-X1100.zip", "SMC-SS5Y7-12SW_EXW.zip", "SMC-SS5Y7-12S_EX250-d.zip", "SMC-SS5Y7-12S_EX260-2.zip", "SMC-SS5Y7-50-d.zip", "SMC-SS5Y7-50S5-d.zip", "SMC-SS5Y7-51-d.zip", "SMC-SS5Y7-51S5-d.zip", "SMC-SS5Y7-52-d.zip", "SMC-SS5Y7-52S5-d.zip", "SMC-SS5Y7-M10-2.zip", "SMC-SS5Y7-M10S3-d.zip", "SMC-SS5Y7-M10S4-d.zip", "SMC-SS5Y7-M10S6-1.zip", "SMC-SS5Y7-M10SA2-d.zip", "SMC-SS5Y7-M10SW_EXW.zip", "SMC-SS5Y7-M10S_EX180.zip", "SMC-SS5Y7-M10S_EX250-d.zip", "SMC-SS5Y7-M10S_EX260-3.zip", "SMC-SS5Y7-M11-1.zip", "SMC-SS5Y7-M11S3-d.zip", "SMC-SS5Y7-M11S4-d.zip", "SMC-SS5Y7-M11S6-1.zip", "SMC-SS5Y7-M11SA2-d.zip", "SMC-SS5Y7-M11SW_EXW.zip", "SMC-SS5Y7-M11S_EX180.zip", "SMC-SS5Y7-M11S_EX250-d.zip", "SMC-SS5Y7-M11S_EX260-2.zip", "SMC-SS5Y7-M12-1.zip", "SMC-SS5Y7-M12S3-d.zip", "SMC-SS5Y7-M12S4-d.zip", "SMC-SS5Y7-M12S6-1.zip", "SMC-SS5Y7-M12SA2-d.zip", "SMC-SS5Y7-M12SW_EXW.zip", "SMC-SS5Y7-M12S_EX180.zip", "SMC-SS5Y7-M12S_EX250-d.zip", "SMC-SS5Y7-M12S_EX260-2.zip", "SMC_25A-SS5Y5-10S.zip", "SMC_25A-SS5Y5-10SW_EXW.zip", "SMC_25A-SS5Y5-10S_EX260-3.zip", "SS5Y3-10F,FW-B.zip", "SS5Y3-10G.zip", "SS5Y3-10J-B.zip", "SS5Y3-10L-B.zip", "SS5Y3-10M-B.zip", "SS5Y3-10P-B.zip", "SS5Y3-10PG-B.zip", "SS5Y3-10PH-B.zip", "SS5Y3-10S-B.zip", "SS5Y3-10S-EX260-B.zip", "SS5Y3-10S-EX500-B.zip", "SS5Y3-10S3-B.zip", "SS5Y3-10S4-B.zip", "SS5Y3-10S6-B.zip", "SS5Y3-10T-B.zip", "SS5Y3-12F,FW-B.zip", "SS5Y3-12J-B.zip", "SS5Y3-12L-B.zip", "SS5Y3-12M-B.zip", "SS5Y3-12P-B.zip", "SS5Y3-12PG-B.zip", "SS5Y3-12PH-B.zip", "SS5Y3-12S(EX500)-B.zip", "SS5Y3-12S-B(EX250).zip", "SS5Y3-12S-EX260-A.zip", "SS5Y3-12S3-B(EX120).zip", "SS5Y3-12S4-B(EX126).zip", "SS5Y3-12S6-B.zip", "SS5Y3-12Ｔ-B.zip", "SS5Y3-50F-A.zip", "SS5Y3-50J-A.zip", "SS5Y3-50P-A.zip", "SS5Y3-50PG-A.zip", "SS5Y3-50PH-A.zip", "SS5Y3-50S5-A.zip", "SS5Y3-51F-A.zip", "SS5Y3-51J-A.zip", "SS5Y3-51P-A.zip", "SS5Y3-51PG-A.zip", "SS5Y3-51PH-A.zip", "SS5Y3-51S5-A.zip", "SS5Y3-52F-A.zip", "SS5Y3-52J-A.zip", "SS5Y3-52P-A.zip", "SS5Y3-52PG-A.zip", "SS5Y3-52PH-A.zip", "SS5Y3-52S5-A.zip", "SS5Y5-10F-B.zip", "SS5Y5-10G.zip", "SS5Y5-10J-B.zip", "SS5Y5-10L-B.zip", "SS5Y5-10M-B.zip", "SS5Y5-10P-B.zip", "SS5Y5-10PG-B.zip", "SS5Y5-10PH-B.zip", "SS5Y5-10S(EX250)-B.zip", "SS5Y5-10S(EX260)-E.zip", "SS5Y5-10S(EX500)-B.zip", "SS5Y5-10S3-B.zip", "SS5Y5-10S4-B.zip", "SS5Y5-10S6-B.zip", "SS5Y5-10T-B.zip", "SS5Y5-11FW,F-A.zip", "SS5Y5-11J-A.zip", "SS5Y5-11L-B.zip", "SS5Y5-11M-A.zip", "SS5Y5-11P-A.zip", "SS5Y5-11PG-A.zip", "SS5Y5-11PH-A.zip", "SS5Y5-11S(EX250)-A.zip", "SS5Y5-11S(EX260)-A.zip", "SS5Y5-11S(EX500)-A.zip", "SS5Y5-11S3-B.zip", "SS5Y5-11S4-B.zip", "SS5Y5-11S6-A.zip", "SS5Y5-11T-B.zip", "SS5Y5-12F.zip", "SS5Y5-12J.zip", "SS5Y5-12L+-A.zip", "SS5Y5-12M.zip", "SS5Y5-12P.zip", "SS5Y5-12PG.zip", "SS5Y5-12PH.zip", "SS5Y5-12S(EX250).zip", "SS5Y5-12S(EX260)-B.zip", "SS5Y5-12S(EX500).zip", "SS5Y5-12S3(EX120).zip", "SS5Y5-12S4(EX126).zip", "SS5Y5-12S6.zip", "SS5Y5-12T.zip", "SS5Y5-50F-A.zip", "SS5Y5-50J.zip", "SS5Y5-50P-A.zip", "SS5Y5-50PG-A.zip", "SS5Y5-50PH-A.zip", "SS5Y5-50S5-A.zip", "SS5Y5-51F-A.zip", "SS5Y5-51J-A.zip", "SS5Y5-51P-A.zip", "SS5Y5-51PG-A.zip", "SS5Y5-51PH-A.zip", "SS5Y5-51S5-A.zip", "SS5Y5-52F-A.zip", "SS5Y5-52J-A.zip", "SS5Y5-52P-A.zip", "SS5Y5-52PG-A.zip", "SS5Y5-52PH-A.zip", "SS5Y5-52S5-A.zip", "SS5Y5-M10F-A.zip", "SS5Y5-M10J-A.zip", "SS5Y5-M10L-A.zip", "SS5Y5-M10M-A.zip", "SS5Y5-M10P-A.zip", "SS5Y5-M10PG-A.zip", "SS5Y5-M10PH-A.zip", "SS5Y5-M10S(EX260)-B.zip", "SS5Y5-M10S(EX500)-A.zip", "SS5Y5-M10S-A.zip", "SS5Y5-M10S3-A.zip", "SS5Y5-M10S4-A.zip", "SS5Y5-M10S6-A.zip", "SS5Y5-M10T-A.zip", "SS5Y5-M11F.zip", "SS5Y5-M11J.zip", "SS5Y5-M11L.zip", "SS5Y5-M11M.zip", "SS5Y5-M11P.zip", "SS5Y5-M11PG.zip", "SS5Y5-M11PH.zip", "SS5Y5-M11T.zip", "SS5Y5-M12F.zip", "SS5Y5-M12J.zip", "SS5Y5-M12L.zip", "SS5Y5-M12M.zip", "SS5Y5-M12P.zip", "SS5Y5-M12PG.zip", "SS5Y5-M12PH.zip", "SS5Y5-M12S(EX250).zip", "SS5Y5-M12S(EX260)-A.zip", "SS5Y5-M12S(EX500).zip", "SS5Y5-M12S3.zip", "SS5Y5-M12S4.zip", "SS5Y5-M12S6.zip", "SS5Y5-M12T.zip", "SS5Y7-10S(EX260)-A.zip", "SS5Y7-11S(EX260)-A.zip"];
+var SMC_FORM_BASE = 'https://www.smcworld.com/specs/manifold/ja/data/';
+function _formIsJsy() { return /JJ5SY/.test(document.title) || /JSY/.test((document.querySelector('.tb-title') || {}).textContent || ''); }
+function formKeyOf(name) {
+  var jsy = _formIsJsy(), b = name.replace(/\.zip$/i, '').replace(/Ｔ/g, 'T');
+  if (/_ZK2|25A|SEC-X1100|^SMC_/.test(b)) return null;   // ZK2連結・二次電池対応・特注はツール対象外
+  var m, nf = false, ser, typ, rest;
+  if (jsy) { m = b.match(/^(?:[A-Z][ _])?J?J5SY(\d)-(10)(.*)$/); if (!m) return null; ser = m[1]; typ = m[2]; rest = m[3]; }
+  else { m = b.match(/^(SMC-)?SS5Y(\d)-(M?\d\d)(.*)$/); if (!m) return null; nf = !!m[1]; ser = m[2]; typ = m[3]; rest = m[4]; }
+  rest = rest.replace(/[-_](?:[A-Ea-e]|\d)(?=$|\()/g, '');
+  var w = null;
+  if (nf && rest === '') w = 'nonserial';
+  else if (/_PN|_NP/.test(rest)) w = 'ex260safe';
+  else if (/EX260/.test(rest)) w = 'ex260';
+  else if (/EX250/.test(rest) || (!jsy && /^S$/.test(rest))) w = 'ex250';
+  else if (/EX500/.test(rest)) w = 'ex500';
+  else if (/^S6EP/.test(rest)) w = 'ex600ep';
+  else if (/EX600|^S6/.test(rest)) w = 'ex600';
+  else if (/^S3/.test(rest)) w = 'ex120';
+  else if (/^S4/.test(rest)) w = 'ex126';
+  else if (/^S5/.test(rest)) w = 'ex510';
+  else if (/^S8|EX180/.test(rest)) w = 'ex180';
+  else if (/^SW/.test(rest)) w = 'wireless';
+  else if (/^FW?(,FW?)?$/.test(rest)) w = 'dsub';
+  else if (/^P(G|H)?$/.test(rest)) w = jsy ? 'flatP' : 'flat' + rest;
+  else if (/^T_TC$/.test(rest)) w = 'termTC';
+  else if (/^T$/.test(rest)) w = 'term';
+  else if (/^L\+?$/.test(rest)) w = 'lead';
+  else if (/^M$/.test(rest)) w = 'multi';
+  if (!w) return null;
+  return { ser: ser, typ: typ, w: w, nf: nf };
+}
+function formWantKeys() {
+  var w = S.wiring, jsy = _formIsJsy(), k = [];
+  if (['dsub','flat','term','term_sp','lead','multi'].indexOf(w) >= 0) k.push('nonserial');
+  if (w === 'dsub') k.push('dsub');
+  else if (w === 'flat') k.push(jsy ? 'flatP' : 'flat' + (S.connType || ''));
+  else if (w === 'term') k.push('term', 'termTC');
+  else if (w === 'term_sp') k.push('termTC');
+  else if (w === 'ex600') k.push(S.ex600Si === 'EP' ? 'ex600ep' : 'ex600');
+  else if (w === 'ex260') k.push((S.ex260Si === 'FPN' || S.ex260Si === 'DPN') ? 'ex260safe' : 'ex260');
+  else if (w) k.push(w);
+  return k;
+}
+function formZipCandidates() {
+  if (!S.series || !S.wiring) return [];
+  var typ = _formIsJsy() ? '10' : String(getTypeNum() || '').replace(/R$/, '');
+  var want = formWantKeys();
+  return SMC_FORM_ZIPS.filter(function(n){
+    var k = formKeyOf(n);
+    return k && k.ser === String(S.series) && k.typ === typ && want.indexOf(k.w) >= 0;
+  }).sort(function(a, b){ return (/^SMC-/.test(b) ? 1 : 0) - (/^SMC-/.test(a) ? 1 : 0); });
+}
+function renderFormDownloads() {
+  var el = document.getElementById('ofm-dl');
+  if (!el) return;
+  var c = formZipCandidates();
+  if (!c.length) { el.innerHTML = S.wiring ? '今の構成に合う仕様書はSMCの仕様書ページから選択' : ''; return; }
+  el.innerHTML = '今の構成に合う仕様書: ' + c.map(function(n){
+    return '<a href="' + SMC_FORM_BASE + encodeURIComponent(n) + '" target="_blank" rel="noopener">' + n.replace(/\.zip$/i, '')
+      + '<span class="k">' + (/^SMC-/.test(n) ? '新方式' : '従来') + '</span></a>';
+  }).join('') + '<br>ダウンロードした .zip をそのまま下の枠へ';
+}
+(function(){
+  var _show = showOfficialFormModal;
+  showOfficialFormModal = function(){ var r = _show.apply(this, arguments); try { renderFormDownloads(); } catch(e) {} return r; };
+  var _fill = fillOfficialSpecForm;
+  fillOfficialSpecForm = async function(file) {
+    if (file && /\.zip$/i.test(file.name)) {
+      try {
+        var ents = _zipParse(new Uint8Array(await file.arrayBuffer()));
+        var xs = ents.filter(function(e){ return /\.xlsx$/i.test(e.name) && !/(^|\/)~\$/.test(e.name); });
+        if (!xs.length) { _ofmStatus('zip の中に仕様書（.xlsx）がありません', false); return; }
+        var en = xs[0], data = en.method === 0 ? en.raw : await _inflateRaw(en.raw);
+        file = new File([data], en.name.split('/').pop(), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      } catch (e) { _ofmStatus('zip を開けなかった: ' + e.message, false); return; }
+    }
+    return _fill.call(this, file);
+  };
+})();
 </script>
 </body>
 </html>
