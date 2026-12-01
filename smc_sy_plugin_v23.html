@@ -7909,7 +7909,7 @@ function renderSVG(noRecenter) {
   var spStacks = [], spMax = 0;
   for (var ssi = 0; ssi < n; ssi++) { spStacks.push(spacerStack(ssi)); spMax = Math.max(spMax, spStacks[ssi].length); }
   var SP_H = spMax * SP_LAYER_H;
-  var GAP_V  = 48 + SP_H + ((S.pipe==='上配管' || (S.valveSpecs||[]).some(function(v){ return v && v.rtop==='R1'; })) ? 24 : 0);  // 上面図と正面図の間隔（DINレール表記が正面図ラベルと重ならない高さ＋スペーサ積層分）
+  var GAP_V  = 48 + SP_H + ((S.pipe==='上配管' || (S.valveSpecs||[]).some(function(v){ return v && v.rtop==='R1'; })) ? 38 : 0);  // 上面図と正面図の間隔（DINレール表記が正面図ラベルと重ならない高さ＋スペーサ積層分）
   var V2_TOP = V1_TOP + V1_H + GAP_V;
   var ROW_H  = 24;
   var FBASE_H= 16;
@@ -8333,7 +8333,7 @@ function renderSVG(noRecenter) {
     var fBlank=(S.valveTypes[fv]||'single')==='blank';
     var fSpec=getValveSpec(fv), fUp=(isUpper || fSpec.rtop==='R1') && !(fSpec.manifoldOpt||{}).slot;
     if(fUp && !fBlank){
-      var fTop=V2_TOP-(spStacks[fv]||[]).length*SP_LAYER_H, vh2=22;
+      var fTop=V2_TOP-(spStacks[fv]||[]).length*SP_LAYER_H-14, vh2=22;
       p.push(R(fvx+3,fTop-vh2,VW-6,vh2,2,'#dfe7ef','#5d7388',1));
       [fvcx-8,fvcx+8].forEach(function(fx){ p.push(R(fx-4,fTop-vh2-14,8,14,1.5,'#ffffff','#5d7388',1)); p.push(R(fx-5.5,fTop-vh2-18,11,5,1.5,'#e3e9ef','#5d7388',0.9)); });
       if(fv>0) p.push(L(fvx,V2_TOP,fvx,fBsY,C.baseBdr,0.7));
@@ -8492,16 +8492,17 @@ function renderSVG(noRecenter) {
       var hsp = getValveSpec(hi), hx = VX0+hi*VW+1, stH = ((spStacks[hi]||[]).length)*SP_LAYER_H;
       var hUp = isUpper || hsp.rtop==='R1';
       if ((S.valveTypes[hi]||'single') !== 'blank' && !(hsp.manifoldOpt||{}).slot) {
-        if (hUp) p.push('<rect class="wblk-hit" x="'+hx+'" y="'+(V2_TOP-stH-44)+'" width="'+(VW-2)+'" height="'+(44-Math.min(10,44))+'" rx="3" onclick="openFitMenu('+hi+',event)"><title>'+(hi+1)+'連目の A,B継手（クリックで変更）</title></rect>');
+        if (hUp) p.push('<rect class="wblk-hit" x="'+hx+'" y="'+(V2_TOP-stH-14-42)+'" width="'+(VW-2)+'" height="40" rx="3" onclick="openFitMenu('+hi+',event)"><title>'+(hi+1)+'連目の A,B継手（クリックで変更）</title></rect>');
         else p.push('<rect class="wblk-hit" x="'+hx+'" y="'+V2_TOP+'" width="'+(VW-2)+'" height="'+(fBsY-V2_TOP)+'" rx="3" onclick="openFitMenu('+hi+',event)"><title>'+(hi+1)+'連目の A,B継手（クリックで変更）</title></rect>');
       }
       // スペーサ・背圧防止弁: バルブの下の四角（積んだ枚数を横線で表す）
       if ((S.valveTypes[hi]||'single') !== 'blank' && !(hsp.manifoldOpt||{}).slot) {
-        var sqx = VX0+hi*VW+VW/2-8, sqy = BASE_Y+2, nk = (spStacks[hi]||[]).length + (((hsp.manifoldOpt||{}).backpressAssy) ? 1 : 0);
-        p.push(R(sqx, sqy, 16, BASE_H-4, 2, nk ? '#e6eef6' : '#ffffff', nk ? '#24527d' : '#9aa8b5', nk ? 1.1 : 0.8));
-        for (var sqk = 0; sqk < Math.min(nk, 4); sqk++) p.push(L(sqx+3, sqy+3+sqk*3, sqx+13, sqy+3+sqk*3, '#24527d', 1.1));
-        if (!nk) p.push(L(sqx+5, sqy+(BASE_H-4)/2, sqx+11, sqy+(BASE_H-4)/2, '#9aa8b5', 0.9) + L(sqx+8, sqy+(BASE_H-4)/2-3, sqx+8, sqy+(BASE_H-4)/2+3, '#9aa8b5', 0.9));
-        p.push('<rect class="wblk-hit" x="'+(sqx-2)+'" y="'+(sqy-2)+'" width="20" height="'+BASE_H+'" rx="3" onclick="openOptFloat('+hi+',\'spacer\',event)"><title>'+(hi+1)+'連目のスペーサ・背圧防止弁（クリックで設定）</title></rect>');
+        // 正面図: ベース（とスペーサの積み）の上、バルブとの隙間に四角。積んだスペーサも押せる
+        var sqx = VX0+hi*VW+VW/2-8, sqy = V2_TOP - stH - 13, bpA = !!((hsp.manifoldOpt||{}).backpressAssy);
+        p.push(R(sqx, sqy, 16, 11, 2, (stH || bpA) ? '#e6eef6' : '#ffffff', (stH || bpA) ? '#24527d' : '#9aa8b5', (stH || bpA) ? 1.1 : 0.8));
+        if (stH || bpA) { p.push(L(sqx+4, sqy+3.5, sqx+12, sqy+3.5, '#24527d', 1)); p.push(L(sqx+4, sqy+7.5, sqx+12, sqy+7.5, '#24527d', 1)); }
+        else p.push(L(sqx+5, sqy+5.5, sqx+11, sqy+5.5, '#9aa8b5', 0.9) + L(sqx+8, sqy+2.5, sqx+8, sqy+8.5, '#9aa8b5', 0.9));
+        p.push('<rect class="wblk-hit" x="'+hx+'" y="'+(sqy-2)+'" width="'+(VW-2)+'" height="'+(V2_TOP-sqy+2)+'" rx="3" onclick="openOptFloat('+hi+',\'spacer\',event)"><title>'+(hi+1)+'連目のスペーサ・背圧防止弁（クリックで設定）</title></rect>');
       }
       // ブロッキングディスク（この連の D側の境目）
       if (hi > 0) p.push('<rect class="wblk-hit" x="'+(VX0+hi*VW-4)+'" y="'+BASE_Y+'" width="8" height="'+BASE_H+'" rx="2" onclick="openOptFloat('+hi+',\'disc\',event)"><title>'+hi+'連目と'+(hi+1)+'連目の境目: ブロッキングディスク（クリックで設定）</title></rect>');
