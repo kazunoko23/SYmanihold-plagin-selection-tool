@@ -8182,8 +8182,8 @@ function renderSVG(noRecenter) {
       // 本体: 3位置は色分け（CC 紫・EC 橙・PC 緑）、未設定は黄色。中央に英字の印
       var vt2 = isUnconfigured ? PEND : (VTINT[vType] || ['#dfe7ef','#5d7388']);
       p.push(R(vx+2,BODY_Y+1,VW-4,BODY_H-2,3,vt2[0],vt2[1],isUnconfigured||VTINT[vType]?1.2:0.9));
-      var upV = isUpper || vSpec.rtop==='R1';
-      p.push(vBadge(vcx, upV ? BODY_Y+BODY_H-17 : BODY_Y+BODY_H/2, VMARK[vType]||'', isUnconfigured ? '#b07d17' : (VTINT[vType] ? vt2[1] : '#33475b')));
+      p.push(veRoomsSvg(vx+2,BODY_Y+1,VW-4,BODY_H-2,vType,isUnconfigured ? '#b07d17' : (VTINT[vType] ? vt2[1] : '#5d7388')));
+      p.push(vBadge(vcx, BODY_Y+BODY_H/2, VMARK[vType]||'', isUnconfigured ? '#b07d17' : (VTINT[vType] ? vt2[1] : '#33475b')));
       if(is2sol){
         var sw2=VW/2-3;
         p.push(R(vx+1,SOL_Y+3,sw2,SOL_H-6,2,'#223a52','#3a6078',0.7));
@@ -8216,9 +8216,9 @@ function renderSVG(noRecenter) {
       // A/B ports in body (upper piping only)
       if(isUpper){
         var abY=BODY_Y+16;
-        p.push(fittingTop(vcx+8,abY,6));
+        p.push(fittingTop(vcx+9,BODY_Y+11,5));
         p.push(Tx(vcx+8,abY+10,'A',5,'#3060a0'));
-        p.push(fittingTop(vcx-8,abY,6));
+        p.push(fittingTop(vcx-9,BODY_Y+11,5));
         p.push(Tx(vcx-8,abY+10,'B',5,'#3060a0'));
         if(vSpec.portSize) p.push(Tx(vcx,abY+17,vSpec.portSize,4.5,'#3060a0'));
       }
@@ -10529,13 +10529,14 @@ function veHeadFig(idx) {
     if (sp.coil === 'T') s.push(R(9,15,10,7,2,'#fff','#2f7a4f',0.9));
     // 本体
     s.push(R(6,26,58,86,4,tint[0],tint[1],1.3));
-    s.push(C(35,36,3.2,'#fff',ln,1));                                   // マニュアル
-    if (sp.manual) s.push(R(31,32,8,8,1.5,'none','#33475b',1.1));
-    if (sp.seal === '1') s.push(R(9,44,52,5,1.5,'#cfd8e1','#8a9aaa',0.7)); // メタルシール
+    s.push(veRoomsSvg(6,26,58,86,t,VE_TINT[t] ? tint[1] : ln));
+    s.push(C(14,33,3,'#fff',ln,1));                                      // マニュアル
+    if (sp.manual) s.push(R(10.5,29.5,7,7,1.5,'none','#33475b',1.1));
+    if (sp.seal === '1') s.push(R(9,104,52,5,1.5,'#cfd8e1','#8a9aaa',0.7)); // メタルシール
     if (sp.pilot === 'R') s.push('<path d="M64 26 l-12 0 l12 12 z" fill="#d8b020"/>'); // 外部パイロット
     var up = (S.pipe === '上配管') || sp.rtop === 'R1';
-    if (up) { [23,47].forEach(function(x){ s.push(C(x,62,8,'#fff',ln,1.2)); s.push(C(x,62,3.5,'#e3e9ef',ln,0.8)); }); }
-    var m = VE_MARK[t] || '', bw = m.length > 1 ? 30 : 22, by = up ? 92 : 74, col = VE_TINT[t] ? tint[1] : '#33475b';
+    if (up) { [22,48].forEach(function(x){ s.push(C(x,41,7,'#fff',ln,1.2)); s.push(C(x,41,3,'#e3e9ef',ln,0.8)); }); }
+    var m = VE_MARK[t] || '', bw = m.length > 1 ? 30 : 22, by = 69, col = VE_TINT[t] ? tint[1] : '#33475b';
     s.push(R(35-bw/2,by-11,bw,22,11,'#fff',col,1.3));
     s.push('<text x="35" y="'+(by+5)+'" text-anchor="middle" font-size="14" font-weight="700" fill="'+col+'" font-family="Noto Sans JP,sans-serif">'+m+'</text>');
   }
@@ -10608,6 +10609,29 @@ function vePnCommit() {
   var _o = openValvePopover;
   openValvePopover = function(idx){ var r = _o.apply(this, arguments); try { veHeadRender(idx); } catch(e) {} return r; };
 })();
+
+// バルブ本体の部屋（構成図・右の欄の図で共通）
+//   シングル・ダブル（4位置も）: 2部屋
+//   3位置エキゾーストセンタ: 3部屋・仕切りは点線
+//   3位置プレッシャセンタ: 3部屋＋上下から仕切りまで内向きの矢印
+//   3位置クローズドセンタ: 上下から T 字の線（横棒が仕切り）で 3部屋
+function veRoomsSvg(x, y, w, h, type, col) {
+  var o = [], cx = x + w / 2;
+  function L(x1, y1, x2, y2, da, sw) { return '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+col+'" stroke-width="'+(sw||1)+'"'+(da?' stroke-dasharray="'+da+'"':'')+'/>'; }
+  function head(x0, y0, dir) { var a = Math.max(3, w * 0.09); return '<path d="M '+x0+' '+y0+' l '+(-a*0.75)+' '+(-a*dir)+' l '+(a*1.5)+' 0 z" fill="'+col+'"/>'; }
+  var three = (type === '3cs' || type === '3es' || type === '3ps');
+  if (!three) { o.push(L(x + 2, y + h / 2, x + w - 2, y + h / 2)); return o.join(''); }
+  var y1 = y + h / 3, y2 = y + h * 2 / 3;
+  if (type === '3es') { o.push(L(x + 2, y1, x + w - 2, y1, '3,2.5')); o.push(L(x + 2, y2, x + w - 2, y2, '3,2.5')); }
+  else { o.push(L(x + 2, y1, x + w - 2, y1, null, 1.1)); o.push(L(x + 2, y2, x + w - 2, y2, null, 1.1)); }
+  if (type === '3cs') { o.push(L(cx, y + 1, cx, y1, null, 1.1)); o.push(L(cx, y + h - 1, cx, y2, null, 1.1)); }
+  if (type === '3ps') {
+    var a = Math.max(3, w * 0.09);
+    o.push(L(cx, y + 1, cx, y1 - a, null, 1.1)); o.push(head(cx, y1, 1));
+    o.push(L(cx, y + h - 1, cx, y2 + a, null, 1.1)); o.push(head(cx, y2, -1));
+  }
+  return o.join('');
+}
 </script>
 </body>
 </html>
