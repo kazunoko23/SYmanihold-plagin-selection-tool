@@ -554,6 +554,12 @@ a[href*="specs/manifold"][style*="background:#0d3458"]:hover{background:#eef2f6 
 .ve-seg-k{font-size:10px;color:var(--sub);line-height:1.4;white-space:nowrap;}
 .ve-seg-v{font-family:var(--mono);font-size:14px;font-weight:700;color:#1f2a36;line-height:1.4;}
 .ve-seg-sep{font-family:var(--mono);color:var(--sub);padding:0 1px 3px;}
+
+.step-float-sub{padding:8px 14px 0;font-size:12px;font-weight:700;color:#24527d;border-top:1px solid #e3e8ee;margin-top:4px;}
+.step-float-sub:first-child{border-top:none;margin-top:0;}
+/* マニホールド品番: 文字をクリックしてその仕様を変更 */
+.pn-ch{cursor:pointer;border-radius:3px;padding:0 1px;}
+.pn-ch:hover{background:#e6eef6;color:#24527d;box-shadow:inset 0 -2px 0 #24527d;}
 </style>
 </head>
 <body>
@@ -10490,15 +10496,21 @@ function renderFormDownloads() {
 var _sfMoved = null;
 function closeStepFloat() {
   var f = document.getElementById('step-float');
-  if (_sfMoved) { _sfMoved.ph.parentNode.replaceChild(_sfMoved.body, _sfMoved.ph); _sfMoved = null; }
+  if (_sfMoved) { (_sfMoved.list || [_sfMoved]).forEach(function(mv){ if (mv.ph.parentNode) mv.ph.parentNode.replaceChild(mv.body, mv.ph); }); _sfMoved = null; }
+  var fb = document.getElementById('step-float-body'); if (fb) fb.innerHTML = '';
   if (f) f.hidden = true;
 }
 function openStepFloat(n, ev) {
   if (ev) { ev.stopPropagation(); ev.preventDefault(); }
   closeStepFloat();
-  var sn = document.getElementById('sn' + n), st = sn && sn.closest('.step');
-  var body = st && st.querySelector('.step-body');
-  if (!body) return;
+  var ns = Array.isArray(n) ? n : [n], items = [];
+  ns.forEach(function(k){
+    var sn0 = document.getElementById('sn' + k), st0 = sn0 && sn0.closest('.step');
+    var b0 = st0 && st0.querySelector('.step-body');
+    if (b0 && st0.style.display !== 'none') items.push({ st: st0, body: b0 });
+  });
+  if (!items.length) return;
+  var st = items[0].st, body = items[0].body;
   var f = document.getElementById('step-float');
   if (!f) {
     f = document.createElement('div'); f.id = 'step-float'; f.className = 'step-float'; f.hidden = true;
@@ -10510,11 +10522,16 @@ function openStepFloat(n, ev) {
     });
     document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeStepFloat(); });
   }
-  var ph = document.createElement('div'); ph.className = 'step-moved'; ph.textContent = '構成図の上で編集中';
-  body.parentNode.replaceChild(ph, body);
-  _sfMoved = { body: body, ph: ph };
-  document.getElementById('step-float-ttl').textContent = (st.querySelector('.step-title') || {}).textContent || '';
-  document.getElementById('step-float-body').appendChild(body);
+  var fbody = document.getElementById('step-float-body'), list = [];
+  items.forEach(function(it, ii){
+    var ph = document.createElement('div'); ph.className = 'step-moved'; ph.textContent = '別の窓で編集中';
+    it.body.parentNode.replaceChild(ph, it.body);
+    list.push({ body: it.body, ph: ph });
+    if (items.length > 1) { var hd = document.createElement('div'); hd.className = 'step-float-sub'; hd.textContent = (it.st.querySelector('.step-title') || {}).textContent || ''; fbody.appendChild(hd); }
+    fbody.appendChild(it.body);
+  });
+  _sfMoved = { list: list };
+  document.getElementById('step-float-ttl').textContent = items.length > 1 ? '仕様の変更' : ((st.querySelector('.step-title') || {}).textContent || '');
   f.hidden = false;
   var x = ev ? ev.clientX : 200, y = ev ? ev.clientY : 200, r = f.getBoundingClientRect();
   f.style.left = Math.max(8, Math.min(x + 12, window.innerWidth - r.width - 8)) + 'px';
@@ -10688,6 +10705,53 @@ function veSplitPN(pn) {
   }
   return null;
 }
+
+// マニホールド品番の欄を文字ごとにクリックできるようにする（押した文字の仕様のステップを浮き窓で開く）
+function pnCharSteps(key, val, i) {
+  if (/^シリーズ$/.test(key)) return [1];
+  if (/^取付方法$/.test(key)) return [9];
+  if (/P,Eポート口径|ねじの種類/.test(key)) return [7];
+  if (/^A,Bポート$/.test(key)) return null;
+  if (key === '型式+配線') {
+    var tm = val.match(/^M?\d\dR?/);
+    var tl = tm ? tm[0].length : 0;
+    return i < tl ? [2, 3] : [4, 5];
+  }
+  var dash = val.indexOf('-');
+  if (/^連数/.test(key)) {
+    if (dash >= 0 && i > dash) return [9];
+    var ch = val.charAt(i);
+    if (/\d/.test(ch)) return [6];
+    if (ch === 'S' && i === 0) return [4, 5];   // オールシングル S（連数の前）
+    return [7];
+  }
+  if (/^A,B口径/.test(key)) return (dash >= 0 && i > dash) ? [9] : [8];
+  return null;
+}
+function decoratePnSegs() {
+  var boxes = document.querySelectorAll('.pn-seg-box');
+  for (var b = 0; b < boxes.length; b++) {
+    var kEl = boxes[b].querySelector('.pn-seg-key'), vEl = boxes[b].querySelector('.pn-seg-val');
+    if (!kEl || !vEl || vEl.getAttribute('data-deco')) continue;
+    var key = kEl.textContent.trim(), val = vEl.textContent;
+    if (!val || /[ぁ-んァ-ヶ一-龠（]/.test(val)) {           // 説明文の欄は欄ごと
+      var st0 = /P,Eポート口径|ねじの種類/.test(key) ? [7] : /取付方法/.test(key) ? [9] : null;
+      if (st0) { vEl.classList.add('pn-ch'); vEl.setAttribute('onclick', 'openStepFloat([' + st0 + '],event)'); vEl.title = 'クリックで変更'; }
+      vEl.setAttribute('data-deco', '1'); continue;
+    }
+    var html = '';
+    for (var i = 0; i < val.length; i++) {
+      var c = val.charAt(i), st = pnCharSteps(key, val, i);
+      var esc = c.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      html += (st && c !== '-' && c !== '□') ? '<span class="pn-ch" onclick="openStepFloat([' + st + '],event)" title="クリックで変更">' + esc + '</span>' : esc;
+    }
+    vEl.innerHTML = html; vEl.setAttribute('data-deco', '1');
+  }
+}
+(function(){
+  var _u = updatePN;
+  updatePN = function(){ var r = _u.apply(this, arguments); try { decoratePnSegs(); } catch(e) {} return r; };
+})();
 </script>
 </body>
 </html>
