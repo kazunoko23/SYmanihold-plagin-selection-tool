@@ -514,6 +514,14 @@ a[href*="specs/manifold"][style*="background:#0d3458"]:hover{background:#eef2f6 
 .ofm-dl a{display:inline-block;margin:2px 6px 2px 0;padding:3px 10px;border:1px solid #c9d5e1;border-radius:4px;background:#fff;color:#24527d;text-decoration:none;font-family:var(--mono);font-size:12px;}
 .ofm-dl a:hover{background:#eef2f6;}
 .ofm-dl .k{font-family:var(--sans);font-size:11px;color:var(--sub);margin-left:4px;}
+
+/* 構成図から開く左ステップの浮き窓（ステップの中身をそのまま移して表示） */
+.step-float{position:fixed;z-index:950;background:#fff;border:1px solid #c9d5e1;border-radius:8px;box-shadow:0 10px 30px rgba(20,30,40,.2);width:320px;max-height:80vh;display:flex;flex-direction:column;}
+.step-float[hidden]{display:none !important;}
+.step-float-hdr{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid #e3e8ee;background:#f4f6f8;border-radius:8px 8px 0 0;font-weight:700;color:#24527d;font-size:13px;}
+.step-float-hdr button{border:none;background:none;color:var(--sub);font-size:14px;cursor:pointer;}
+.step-float-body{overflow-y:auto;padding:4px 0 8px;}
+.step-moved{padding:8px 14px;font-size:12px;color:var(--sub);}
 </style>
 </head>
 <body>
@@ -8418,6 +8426,15 @@ function renderSVG(noRecenter) {
       + '</g>');
   })();
 
+  // 継手部分をクリック → 左のステップ（A,Bポート口径／P,Eポート）を構成図の上で開く
+  (function(){
+    var upAny = isUpper || (S.valveSpecs||[]).some(function(v){ return v && v.rtop==='R1'; });
+    var abTop = V2_TOP - SP_H - (upAny ? 44 : 0);
+    p.push('<rect class="wblk-hit" x="'+VX0+'" y="'+abTop+'" width="'+totalVW+'" height="'+(fBsY-abTop)+'" rx="3" onclick="openStepFloat(8,event)"><title>クリックで A,Bポートの継手・口径を変更</title></rect>');
+    [BX, BX+END_W+totalVW].forEach(function(ex){
+      p.push('<rect class="wblk-hit" x="'+ex+'" y="'+V2_TOP+'" width="'+END_W+'" height="'+V2_H+'" rx="3" onclick="openStepFloat(7,event)"><title>クリックで P,Eポート（取出位置・継手）を変更</title></rect>');
+    });
+  })();
   svg.innerHTML = svgLightTheme(p.join(''));
 }
 
@@ -10421,6 +10438,42 @@ function renderFormDownloads() {
   wrap('applyState', touchAll);
   wrap('veSet', function(idx){ if (idx != null && idx >= 0) _touchedValves.add(+idx); });
 })();
+
+// 構成図の継手部分から左のステップを開く。ステップの中身（入力欄）をそのまま浮き窓へ移すので、
+// 操作は左と同じ処理・同じ状態。閉じると左へ戻す
+var _sfMoved = null;
+function closeStepFloat() {
+  var f = document.getElementById('step-float');
+  if (_sfMoved) { _sfMoved.ph.parentNode.replaceChild(_sfMoved.body, _sfMoved.ph); _sfMoved = null; }
+  if (f) f.hidden = true;
+}
+function openStepFloat(n, ev) {
+  if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+  closeStepFloat();
+  var sn = document.getElementById('sn' + n), st = sn && sn.closest('.step');
+  var body = st && st.querySelector('.step-body');
+  if (!body) return;
+  var f = document.getElementById('step-float');
+  if (!f) {
+    f = document.createElement('div'); f.id = 'step-float'; f.className = 'step-float'; f.hidden = true;
+    f.innerHTML = '<div class="step-float-hdr"><span id="step-float-ttl"></span><button type="button" onclick="closeStepFloat()" title="閉じる">✕</button></div><div class="step-float-body" id="step-float-body"></div>';
+    document.body.appendChild(f);
+    document.addEventListener('mousedown', function(e){
+      var ff = document.getElementById('step-float');
+      if (ff && !ff.hidden && !ff.contains(e.target) && !(e.target.closest && e.target.closest('.wblk-hit'))) closeStepFloat();
+    });
+    document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeStepFloat(); });
+  }
+  var ph = document.createElement('div'); ph.className = 'step-moved'; ph.textContent = '構成図の上で編集中';
+  body.parentNode.replaceChild(ph, body);
+  _sfMoved = { body: body, ph: ph };
+  document.getElementById('step-float-ttl').textContent = (st.querySelector('.step-title') || {}).textContent || '';
+  document.getElementById('step-float-body').appendChild(body);
+  f.hidden = false;
+  var x = ev ? ev.clientX : 200, y = ev ? ev.clientY : 200, r = f.getBoundingClientRect();
+  f.style.left = Math.max(8, Math.min(x + 12, window.innerWidth - r.width - 8)) + 'px';
+  f.style.top = Math.max(8, Math.min(y - 40, window.innerHeight - r.height - 8)) + 'px';
+}
 </script>
 </body>
 </html>
