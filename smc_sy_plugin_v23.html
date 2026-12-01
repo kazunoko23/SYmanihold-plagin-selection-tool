@@ -568,6 +568,24 @@ a[href*="specs/manifold"][style*="background:#0d3458"]:hover{background:#eef2f6 
 .pn-chunk{display:inline-block;padding:1px 6px;margin:0 1px;border:1px solid #c9d5e1;border-radius:4px;background:#fff;cursor:pointer;line-height:1.5;}
 .pn-chunk:hover{background:#e6eef6;border-color:#24527d;color:#24527d;}
 .pn-dash{display:inline-block;padding:0 1px;color:var(--sub);}
+
+/* 継手の選択（構成図の穴をクリック） */
+.fit-menu{min-width:260px;max-width:340px;padding:0;}
+.fit-hd{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid #e3e8ee;background:#f4f6f8;font-weight:700;color:#24527d;font-size:13px;border-radius:7px 7px 0 0;}
+.fit-hd button{border:none;background:none;color:var(--sub);cursor:pointer;font-size:14px;}
+.fit-scope{display:flex;gap:4px;padding:8px 12px 2px;}
+.fit-scope div{flex:1;text-align:center;border:1px solid #c9d5e1;border-radius:5px;padding:4px 0;font-size:12px;cursor:pointer;color:#33475b;background:#fff;}
+.fit-scope div.on{background:#e6eef6;border-color:#24527d;color:#24527d;font-weight:700;}
+.fit-grp{padding:6px 12px 0;font-size:11px;color:var(--sub);}
+.fit-opts{display:flex;flex-wrap:wrap;gap:4px;padding:3px 12px 4px;}
+.fit-opt{border:1px solid #c9d5e1;border-radius:5px;padding:3px 8px;cursor:pointer;background:#fff;text-align:center;min-width:52px;}
+.fit-opt b{display:block;font-family:var(--mono);font-size:13px;color:#1f2a36;}
+.fit-opt small{display:block;font-size:10px;color:var(--sub);}
+.fit-opt:hover{background:#eef2f6;border-color:#24527d;}
+.fit-opt.cur{background:#e6eef6;border-color:#24527d;}
+.fit-opt.cur b{color:#24527d;}
+.fit-opt.dis{opacity:.4;cursor:not-allowed;}
+.fit-note{padding:6px 12px 10px;font-size:11px;color:var(--sub);line-height:1.6;}
 </style>
 </head>
 <body>
@@ -8505,7 +8523,11 @@ function renderSVG(noRecenter) {
   (function(){
     var upAny = isUpper || (S.valveSpecs||[]).some(function(v){ return v && v.rtop==='R1'; });
     var abTop = V2_TOP - SP_H - (upAny ? 44 : 0);
-    p.push('<rect class="wblk-hit" x="'+VX0+'" y="'+abTop+'" width="'+totalVW+'" height="'+(fBsY-abTop)+'" rx="3" onclick="openStepFloat(8,event)"><title>クリックで A,Bポートの継手・口径を変更</title></rect>');
+    for (var hi = 0; hi < n; hi++) {
+      var hsp = getValveSpec(hi);
+      if ((S.valveTypes[hi]||'single') === 'blank' || (hsp.manifoldOpt||{}).slot) continue;
+      p.push('<rect class="wblk-hit" x="'+(VX0+hi*VW+1)+'" y="'+abTop+'" width="'+(VW-2)+'" height="'+(fBsY-abTop)+'" rx="3" onclick="openFitMenu('+hi+',event)"><title>'+(hi+1)+'連目の A,B継手（クリックで変更）</title></rect>');
+    }
     [BX, BX+END_W+totalVW].forEach(function(ex){
       p.push('<rect class="wblk-hit" x="'+ex+'" y="'+V2_TOP+'" width="'+END_W+'" height="'+V2_H+'" rx="3" onclick="openStepFloat(7,event)"><title>クリックで P,Eポート（取出位置・継手）を変更</title></rect>');
     });
@@ -10803,6 +10825,99 @@ function decoratePnSegs() {
     if (!_rq) _rq = setTimeout(function(){ _rq = 0; try { if (S.wiring) renderSVG(true); } catch(e) {} }, 0);
     return r; };
 })();
+
+// ─── 構成図の A,B 継手（穴）をクリック → その連の継手を選ぶ ───
+// 「この連だけ」で他の連と違う口径にすると、自動で口径混合（ストレート=CM／エルボ=LM）にする。
+// 混合でも全連が同じ口径に戻ったら、通常の一括の記号（例 C8）に戻す。
+var _fitIdx = -1, _fitScope = 'all';
+function _fitIsMix() { return S.abCode === 'CM' || S.abCode === 'LM'; }
+function _fitStations() { var a = []; for (var i = 0; i < (S.valveCount || 0); i++) { var sp = getValveSpec(i); if ((S.valveTypes[i] || 'single') !== 'blank' && !(sp.manifoldOpt || {}).slot) a.push(i); } return a; }
+function _fitKind(code) { return /^[LB]/.test(code || '') ? 'EL' : 'ST'; }
+function _fitUnit(code) { return /N/.test(code || '') ? 'inch' : 'mm'; }
+function _fitCur(i) { return _fitIsMix() ? (getValveSpec(i).portSize || '') : (S.abCode || ''); }
+function fitOptions() {
+  var c = AB_COMPAT[(S.base === 'mixed' ? 'conn' : S.base) + '_' + S.pipe + '_' + S.series] || { ST: [], EL: [] };
+  var g = { ST: [], UP: [], DN: [] };
+  function lab(cc, inch) { var d = AB_SIZE_DEF[cc] || {}; return inch ? (d.inchLabel || '') : (d.mmLabel || cc); }
+  (c.ST || []).forEach(function(cc){ g.ST.push({ v: cc, l: lab(cc) }); var d = AB_SIZE_DEF[cc]; if (d && d.inchCode) g.ST.push({ v: d.inchCode, l: lab(cc, 1) }); });
+  (c.EL || []).forEach(function(cc){
+    var nn = cc.replace(/^C/, ''), d = AB_SIZE_DEF[cc] || {}, inOk = (typeof elbowInchOk === 'function') && d.inchCode && elbowInchOk(cc);
+    g.UP.push({ v: 'L' + nn, l: lab(cc) }); if (inOk) g.UP.push({ v: 'L' + d.inchCode, l: lab(cc, 1) });
+    g.DN.push({ v: 'B' + nn, l: lab(cc) }); if (inOk) g.DN.push({ v: 'B' + d.inchCode, l: lab(cc, 1) });
+  });
+  return g;
+}
+function setAllFit(code) {
+  S.abPipeType = 'push';
+  S.abDir = /^L/.test(code) ? 'EL_UP' : /^B/.test(code) ? 'EL_DN' : 'ST';
+  S.abUnit = _fitUnit(code);
+  S.abCode = code;
+  for (var i = 0; i < (S.valveCount || 0); i++) { var sp = getValveSpec(i); if (sp.portSize && S.pipe !== '上配管') sp.portSize = ''; }
+}
+function setOneFit(i, code) {
+  if (!_fitIsMix()) {
+    var prev = S.abCode || '';
+    if (prev === code) return;
+    S.abPipeType = 'push'; S.abDir = null;
+    S.abCode = _fitKind(code) === 'EL' ? 'LM' : 'CM';
+    _fitStations().forEach(function(k){ getValveSpec(k).portSize = prev; });
+  }
+  getValveSpec(i).portSize = code;
+  // 全連が同じ口径になったら一括の記号に戻す
+  var st = _fitStations(), first = getValveSpec(st[0]).portSize;
+  if (first && st.every(function(k){ return getValveSpec(k).portSize === first; })) setAllFit(first);
+}
+function pickFit(code) {
+  if (_fitIdx < 0) return;
+  if (_fitScope === 'all') setAllFit(code); else setOneFit(_fitIdx, code);
+  try { renderAbPortBody(); } catch (e) {}
+  updatePN();
+  if (_vpIdx >= 0 && typeof renderVeIndBody === 'function') renderVeIndBody(_vpIdx);
+  renderFitMenu();
+}
+function setFitScope(v) { _fitScope = v; renderFitMenu(); }
+function closeFitMenu() { var m = document.getElementById('fit-menu'); if (m) m.classList.remove('open'); _fitIdx = -1; }
+function renderFitMenu() {
+  var m = document.getElementById('fit-menu'); if (!m || _fitIdx < 0) return;
+  var i = _fitIdx, cur = _fitCur(i), g = fitOptions(), mix = _fitIsMix();
+  var others = _fitStations().filter(function(k){ return k !== i; }).map(_fitCur).filter(Boolean);
+  function opt(o) {
+    var dis = '', why = '';
+    if (_fitScope === 'one') {
+      var kindNow = mix ? (S.abCode === 'LM' ? 'EL' : 'ST') : _fitKind(S.abCode);
+      if (S.abCode && _fitKind(o.v) !== kindNow) { dis = ' dis'; why = 'ストレートとエルボは混在できない（全連で変更）'; }
+      else if (others.some(function(c){ return _fitUnit(c) !== _fitUnit(o.v); })) { dis = ' dis'; why = 'ミリとインチは混在できない（全連で変更）'; }
+    }
+    return '<div class="fit-opt' + (o.v === cur ? ' cur' : '') + dis + '" title="' + why + '"' + (dis ? '' : ' onclick="pickFit(\'' + o.v + '\')"') + '><b>' + o.v + '</b><small>' + o.l + '</small></div>';
+  }
+  var html = '<div class="fit-hd"><span>' + (i + 1) + '連目の A,B継手</span><button type="button" onclick="closeFitMenu()">✕</button></div>'
+    + '<div class="fit-scope"><div class="' + (_fitScope === 'one' ? 'on' : '') + '" onclick="setFitScope(\'one\')">この連だけ</div><div class="' + (_fitScope === 'all' ? 'on' : '') + '" onclick="setFitScope(\'all\')">全連（一括）</div></div>';
+  if (g.ST.length) html += '<div class="fit-grp">ストレート</div><div class="fit-opts">' + g.ST.map(opt).join('') + '</div>';
+  if (g.UP.length) html += '<div class="fit-grp">上向きエルボ</div><div class="fit-opts">' + g.UP.map(opt).join('') + '</div>';
+  if (g.DN.length) html += '<div class="fit-grp">下向きエルボ</div><div class="fit-opts">' + g.DN.map(opt).join('') + '</div>';
+  html += '<div class="fit-note">' + (mix ? '今は口径混合（' + S.abCode + '）。全連が同じ口径になると一括の記号に戻る'
+    : '「この連だけ」で違う口径にすると口径混合（ストレートは CM・エルボは LM）になる') + '</div>';
+  m.innerHTML = html;
+}
+function openFitMenu(i, ev) {
+  if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+  var simple = (S.base === 'conn') && (S.pipe === '横配管' || S.pipe === '裏配管');
+  if (S.pipe === '上配管' || getValveSpec(i).rtop === 'R1') { openValvePopover(i, 0, 0); return; }   // 上配管: 継手はバルブ側
+  if (!simple) { openStepFloat(8, ev); return; }                                              // 金属・混合取付は欄で
+  var m = document.getElementById('fit-menu');
+  if (!m) {
+    m = document.createElement('div'); m.id = 'fit-menu'; m.className = 'vctx-menu fit-menu';
+    document.body.appendChild(m);
+    document.addEventListener('mousedown', function(e){ var mm = document.getElementById('fit-menu'); if (mm && mm.classList.contains('open') && !mm.contains(e.target) && !(e.target.closest && e.target.closest('.wblk-hit'))) closeFitMenu(); });
+    document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeFitMenu(); });
+  }
+  _fitIdx = i; _fitScope = _fitIsMix() ? 'one' : 'all';
+  renderFitMenu();
+  m.classList.add('open');
+  var x = ev ? ev.clientX : 200, y = ev ? ev.clientY : 200, r = m.getBoundingClientRect();
+  m.style.left = Math.max(8, Math.min(x + 10, window.innerWidth - r.width - 8)) + 'px';
+  m.style.top = Math.max(8, Math.min(y - 20, window.innerHeight - r.height - 8)) + 'px';
+}
 </script>
 </body>
 </html>
