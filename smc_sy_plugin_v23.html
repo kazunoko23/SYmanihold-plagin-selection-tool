@@ -516,7 +516,7 @@ a[href*="specs/manifold"][style*="background:#0d3458"]:hover{background:#eef2f6 
 .ofm-dl .k{font-family:var(--sans);font-size:11px;color:var(--sub);margin-left:4px;}
 
 /* 構成図から開く左ステップの浮き窓（ステップの中身をそのまま移して表示） */
-.step-float{position:fixed;z-index:950;background:#fff;border:1px solid #c9d5e1;border-radius:8px;box-shadow:0 10px 30px rgba(20,30,40,.2);width:320px;max-height:80vh;display:flex;flex-direction:column;}
+.step-float{position:fixed;z-index:950;background:#fff;border:1px solid #c9d5e1;border-radius:8px;box-shadow:0 10px 30px rgba(20,30,40,.2);width:360px;max-height:80vh;display:flex;flex-direction:column;}
 .step-float[hidden]{display:none !important;}
 .step-float-hdr{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid #e3e8ee;background:#f4f6f8;border-radius:8px 8px 0 0;font-weight:700;color:#24527d;font-size:13px;}
 .step-float-hdr button{border:none;background:none;color:var(--sub);font-size:14px;cursor:pointer;}
@@ -625,6 +625,16 @@ a[href*="specs/manifold"][style*="background:#0d3458"]:hover{background:#eef2f6 
 #msvg.guide .wblk-hit{fill:rgba(217,164,65,.07);stroke:#d9a441;stroke-width:1;stroke-dasharray:3 2;}
 #msvg.guide .vslot .vhover{stroke:#d9a441;stroke-width:1;stroke-dasharray:3 2;}
 #guide-btn.on{background:#fff8e6;border-color:#d9a441;color:#8a5a00;font-weight:700;}
+
+/* オプション（右の欄のタブ・浮き窓）: 余白と文字の大きさ・字間をそろえる */
+.step-float-body #ve-opt-body{padding:6px 14px 12px;}
+#ve-opt-body *{letter-spacing:0 !important;}
+#ve-opt-body [style*="font-size:7"],#ve-opt-body [style*="font-size:8px"],#ve-opt-body [style*="font-size:9px"],#ve-opt-body [style*="font-size:10px"]{font-size:11px !important;line-height:1.5 !important;}
+#ve-opt-body .ve-sttl{font-size:12px;margin:12px 0 6px;}
+#ve-opt-body .ve-sttl:first-child{margin-top:4px;}
+#ve-opt-body .ve-note{font-size:11px;margin-bottom:6px;}
+#ve-opt-body .ve-btn{font-size:12px;}
+#ve-opt-body > div > div[onclick],#ve-opt-body div[onclick][style*="border"]{padding-left:12px !important;}
 </style>
 </head>
 <body>
