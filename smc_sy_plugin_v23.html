@@ -7867,7 +7867,7 @@ function renderSVG(noRecenter) {
   var spStacks = [], spMax = 0;
   for (var ssi = 0; ssi < n; ssi++) { spStacks.push(spacerStack(ssi)); spMax = Math.max(spMax, spStacks[ssi].length); }
   var SP_H = spMax * SP_LAYER_H;
-  var GAP_V  = 48 + SP_H;  // 上面図と正面図の間隔（DINレール表記が正面図ラベルと重ならない高さ＋スペーサ積層分）
+  var GAP_V  = 48 + SP_H + ((S.pipe==='上配管' || (S.valveSpecs||[]).some(function(v){ return v && v.rtop==='R1'; })) ? 24 : 0);  // 上面図と正面図の間隔（DINレール表記が正面図ラベルと重ならない高さ＋スペーサ積層分）
   var V2_TOP = V1_TOP + V1_H + GAP_V;
   var ROW_H  = 24;
   var FBASE_H= 16;
@@ -7920,6 +7920,17 @@ function renderSVG(noRecenter) {
       +L(cx-d,cy-d,cx+d,cy+d,C.bodyDiv,1.1)
       +L(cx+d,cy-d,cx-d,cy+d,C.bodyDiv,1.1);
   }
+  // 上配管の A・B 継手（上から見た形）
+  function fittingTop(cx,cy,r){ return Ci(cx,cy,r,'#ffffff','#5d7388',1.1)+Ci(cx,cy,r*0.45,'#e3e9ef','#5d7388',0.7); }
+  // バルブの印（英字）と 3位置の色分け。未設定の連は黄色
+  var VMARK = { single:'S', double:'D', '3cs':'CC', '3es':'EC', '3ps':'PC', '4pos':'4A', dual:'4B', '3port':'4C' };
+  var VTINT = { '3cs':['#e6e0f7','#6b46d6'], '3es':['#f7e4d8','#d9692b'], '3ps':['#dcf0e3','#22a35a'] };
+  var PEND = ['#fdf0c8','#d9a441'];
+  function vBadge(cx,cy,t,col){
+    var bw = t.length > 1 ? 22 : 15;
+    return R(cx-bw/2,cy-7.5,bw,15,7.5,'#ffffff',col,1.1)
+      + '<text data-keep="1" x="'+cx+'" y="'+(cy+3.6)+'" text-anchor="middle" font-size="10" font-weight="700" fill="'+col+'" font-family="Noto Sans JP,sans-serif">'+t+'</text>';
+  }
   function portHole(cx,cy,r,col,lbl){
     return Ci(cx,cy,r,C.port,col,1.3)
       +Ci(cx,cy,r+3.5,'none',col,0.45)
@@ -7959,73 +7970,56 @@ function renderSVG(noRecenter) {
   var siX = BX - 14 - SI_W;
   var siH = SOL_H + BODY_H + BASE_H;
   (function drawWiringBlock() {
-    var cx = siX + SI_W / 2;
-    var cy = SOL_Y + siH / 2;
-    function block(fill, bdr) {
-      p.push(R(siX, SOL_Y, SI_W, siH, 3, fill, bdr, 1));
-      p.push(R(siX + SI_W, SOL_Y + 10, 14, siH - 20, 0, bdr));
-      p.push(L(siX + SI_W, cy, BX, cy, bdr, 1, '3,2'));
-    }
-    function lbl3(l1, l2, l3, col1, col2) {
-      p.push(Tx(cx, cy - 8, l1, 7.5, col1));
-      if (l2) p.push(Tx(cx, cy + 3, l2, 6, col2));
-      if (l3) p.push(Tx(cx, cy + 13, l3, 5.5, col2));
-    }
-    var w = S.wiring;
-    var SERIAL_NAMES = { ex600:'EX600', ex245:'EX245', ex250:'EX250', ex260:'EX260', ex126:'EX126', ex120:'EX120', ex180:'EX180', ex500:'EX500', ex510:'EX510' };
-    if (SERIAL_NAMES[w]) {
-      // シリアル伝送: SIユニット＋（EX600/245/250はI/Oユニット増設分）
-      var siCode = w === 'ex600' ? (S.ex600Si === '0' ? 'SIなし' : 'S6' + (S.ex600Si || '') + (S.ex600Io || ''))
-                 : w === 'ex245' ? (S.ex245Si === '0' ? 'SIなし' : 'S' + (S.ex245Si || ''))
-                 : w === 'ex250' ? (S.ex250Si === '0' ? 'SIなし' : 'S' + (S.ex250Si || '') + (S.ex250Io || '') + (S.ex250Spec || ''))
-                 : w === 'ex260' ? (S.ex260Si === '0' ? 'SIなし' : 'S' + (S.ex260Si || ''))
-                 : w === 'ex126' ? (S.ex126Si === '0' ? 'SIなし' : 'S4' + (S.ex126Si || ''))
-                 : w === 'ex120' ? (S.ex120Si === '0' ? 'SIなし' : 'S3' + (S.ex120Si || ''))
-                 : w === 'ex180' ? (S.ex180Si === '0' ? 'SIなし' : 'S8' + (S.ex180Si || '') + (S.ex180PolarSel || ''))
-                 : w === 'ex500' ? 'S' + (S.ex500Si || '') : 'S5' + (S.ex510N || '') + (S.ex510S || '');
+    var cx = siX + SI_W / 2, cy = SOL_Y + siH / 2, ln = '#5d7388';
+    p.push(R(siX, SOL_Y, SI_W, siH, 4, '#eef2f6', ln, 1.1));
+    p.push(L(siX + SI_W, cy, BX, cy, '#7d8fa1', 1, '3,2'));
+    var w = S.wiring, k, i;
+    var SERIAL = ['ex600','ex245','ex250','ex260','ex126','ex120','ex180','ex500','ex510'];
+    if (SERIAL.indexOf(w) >= 0) {
+      // シリアル伝送: SIユニット（通信コネクタ2つ・表示灯）。安全通信は赤い枠
       var isSafety = (w === 'ex600' && S.ex600Si === 'EP') || (w === 'ex260' && (S.ex260Si === 'FPN' || S.ex260Si === 'DPN'));
-      block(C.si, isSafety ? '#c0392b' : C.siBdr);
-      lbl3(SERIAL_NAMES[w], siCode, isSafety ? 'SAFETY' : (w === 'ex500' || w === 'ex510' ? 'G/W' : 'SI UNIT'),
-           '#8fc4e8', isSafety ? '#e8a09a' : '#5a8aac');
-      // 通信コネクタ（上部に丸）
-      p.push(Ci(cx, SOL_Y + 8, 3.5, '#0c1c30', '#5a8aac', 1));
-      // I/Oユニット増設モジュール（SIユニットの左に連数分）
-      if (_ioCount > 0) {
-        for (var ii = 0; ii < _ioCount; ii++) {
-          var ix = siX - IO_W + ii * 11 + 2;
-          p.push(R(ix, SOL_Y + 4, 9, siH - 8, 1, '#1e3a5c', '#35608c', 0.8));
-          p.push(Ci(ix + 4.5, SOL_Y + 14, 2, '#0c1c30', '#4a7aa8', 0.7));
-          p.push(Ci(ix + 4.5, SOL_Y + 24, 2, '#0c1c30', '#4a7aa8', 0.7));
-        }
-        p.push(JTx(siX - IO_W / 2, SOL_Y - 4, 'I/Oユニット×' + _ioCount, 5.5, C.sub));
+      p.push(R(cx - 16, SOL_Y + 8, 32, siH - 16, 3, '#ffffff', isSafety ? '#c0392b' : ln, isSafety ? 1.6 : 1.1));
+      [SOL_Y + 22, SOL_Y + 42].forEach(function(yy){ p.push(Ci(cx, yy, 6, '#ffffff', ln, 1.1)); p.push(Ci(cx, yy, 2, ln)); });
+      p.push(R(cx - 10, SOL_Y + siH - 30, 20, 8, 1.5, '#e3e9ef', ln, 0.8));
+      p.push(Ci(cx - 5, SOL_Y + siH - 26, 1.6, '#35d07a')); p.push(Ci(cx + 1, SOL_Y + siH - 26, 1.6, '#35d07a'));
+      // I/Oユニット増設分（SIユニットの左）
+      for (var ii = 0; ii < _ioCount; ii++) {
+        var ix = siX - IO_W + ii * 11 + 2;
+        p.push(R(ix, SOL_Y + 4, 9, siH - 8, 2, '#f4f6f8', ln, 0.9));
+        p.push(Ci(ix + 4.5, SOL_Y + 14, 2.2, '#ffffff', ln, 0.7));
+        p.push(Ci(ix + 4.5, SOL_Y + 24, 2.2, '#ffffff', ln, 0.7));
       }
-    } else if (w === 'dsub' || w === 'flat') {
-      var poles = w === 'dsub' ? '25P' : ({ P: '26P', PG: '20P', PH: '10P' }[S.connType] || '');
-      block('#24404f', '#3a7a8c');
-      lbl3(w === 'dsub' ? 'D-sub' : 'FLAT', (S.connType || '') + ' ' + poles,
-           S.connDir === '1' ? 'コネクタ↑' : S.connDir === '2' ? 'コネクタ←' : '', '#8fd4dc', '#6aa8b4');
-      // コネクタ形状（台形）
-      p.push('<path d="M ' + (cx - 12) + ' ' + (SOL_Y + 6) + ' h24 l-4 7 h-16 z" fill="#0e2430" stroke="#3a7a8c" stroke-width="0.8"/>');
-    } else if (w === 'term_sp' || w === 'term') {
-      block('#3a3a4a', '#6a6a80');
-      lbl3('端子台', w === 'term_sp' ? 'TC スプリング式' : 'T ねじ式', '', '#c0c0d4', '#9090a8');
-      for (var ti = 0; ti < 4; ti++) p.push(Ci(cx - 15 + ti * 10, SOL_Y + 10, 2.2, '#202030', '#8a8aa0', 0.8));
+    } else if (w === 'dsub') {
+      // Dサブコネクタ（台形・ピン）
+      p.push('<path d="M ' + (cx - 15) + ' ' + (cy - 24) + ' h30 l-5 48 h-20 z" fill="#ffffff" stroke="' + ln + '" stroke-width="1.2"/>');
+      for (k = 0; k < 4; k++) for (i = 0; i < 6 - k; i++) p.push(Ci(cx - 9 + k * 1.5 + i * 3.6, cy - 15 + k * 9, 1.1, ln));
+    } else if (w === 'flat') {
+      // フラットケーブルコネクタ（ソケット＋平たいケーブル）
+      p.push(R(cx - 10, cy - 28, 20, 56, 2, '#ffffff', ln, 1.2));
+      p.push(R(cx - 6, cy - 24, 12, 48, 1, '#e3e9ef', ln, 0.8));
+      for (k = 0; k < 9; k++) p.push(L(cx - 4, cy - 20 + k * 5, cx + 4, cy - 20 + k * 5, ln, 0.7));
+      p.push(R(siX - 14, cy - 18, 14, 36, 0, '#f1f4f7', ln, 0.8));
+      for (k = 0; k < 7; k++) p.push(L(siX - 14, cy - 15 + k * 5, siX, cy - 15 + k * 5, ln, 0.5));
+    } else if (w === 'term' || w === 'term_sp') {
+      // 端子台ボックス（ねじ端子の列）
+      p.push(R(cx - 15, cy - 30, 30, 60, 3, '#ffffff', ln, 1.2));
+      for (k = 0; k < 5; k++) [cx - 6, cx + 6].forEach(function(tx){ p.push(Ci(tx, cy - 22 + k * 11, 3, '#ffffff', ln, 0.9)); p.push(L(tx - 2, cy - 22 + k * 11, tx + 2, cy - 22 + k * 11, ln, 0.8)); });
     } else if (w === 'lead') {
-      block('#37474f', '#607d8b');
-      lbl3('リード線', 'L' + (S.leadNum || '') + (S.leadLen || ''),
-           ({ '1': '34芯', '2': '17芯', '3': '9芯' }[S.leadNum] || ''), '#b0cfda', '#84a8b8');
-      for (var li2 = 0; li2 < 3; li2++) p.push(L(siX - 10, SOL_Y + 8 + li2 * 5, siX, SOL_Y + 10 + li2 * 5, '#84a8b8', 1));
+      // リード線（色付きの線の束）
+      p.push(R(cx - 9, cy - 11, 18, 22, 3, '#ffffff', ln, 1.2));
+      ['#c0392b','#2c6fb0','#2f7a4f','#b08a1a','#5d7388'].forEach(function(c, li){
+        p.push('<path d="M ' + (cx - 9) + ' ' + (cy - 7 + li * 3.5) + ' C ' + (siX - 4) + ' ' + (cy - 7 + li * 3.5) + ' ' + (siX - 4) + ' ' + (cy + 26) + ' ' + (siX - 18) + ' ' + (cy + 30 + li * 2) + '" fill="none" stroke="' + c + '" stroke-width="1.1"/>');
+      });
     } else if (w === 'wireless') {
-      block('#3a2a50', '#7a5aa8');
-      lbl3('無線', 'EXW1 S' + (S.wirelessType || 'W□'), 'REMOTE', '#c8aef0', '#9a7ac8');
-      p.push(Ci(cx, SOL_Y + 9, 2, '#c8aef0'));
-      p.push('<path d="M ' + (cx - 6) + ' ' + (SOL_Y + 6) + ' a8 8 0 0 1 12 0" fill="none" stroke="#9a7ac8" stroke-width="1"/>');
+      // 小型無線リモート（アンテナ）
+      p.push(R(cx - 15, cy - 28, 30, 56, 3, '#ffffff', ln, 1.2));
+      p.push(L(cx, cy - 28, cx, cy - 42, ln, 1.5)); p.push(Ci(cx, cy - 43, 2.2, ln));
+      p.push('<path d="M ' + (cx - 8) + ' ' + (cy - 35) + ' a11 11 0 0 1 16 0 M ' + (cx - 13) + ' ' + (cy - 39) + ' a17 17 0 0 1 26 0" fill="none" stroke="' + ln + '" stroke-width="0.9"/>');
+      p.push(Ci(cx, cy + 4, 5, '#ffffff', ln, 1.1));
     } else if (w === 'multi') {
-      block('#2c4a42', '#4a8a76');
-      lbl3('マルチ', 'コネクタ M', '', '#a0d8c4', '#6aa890');
-    } else {
-      block(C.si, C.siBdr);
-      lbl3('配線部', '', '', '#7aaac8', '#5a8aac');
+      // マルチコネクタ（丸形コネクタ）
+      p.push(Ci(cx, cy, 15, '#ffffff', ln, 1.2)); p.push(Ci(cx, cy, 10, '#e3e9ef', ln, 0.9));
+      for (k = 0; k < 8; k++) { var an = k * Math.PI / 4; p.push(Ci(cx + Math.cos(an) * 6, cy + Math.sin(an) * 6, 1.1, ln)); }
     }
   })();
   // 配線部をクリック → 配線方式の切り替え（左の「配線方式」と同じ選択肢）
@@ -8110,9 +8104,7 @@ function renderSVG(noRecenter) {
     // ホバーオーバーレイ
     p.push('<rect class="vhover" x="'+vx+'" y="'+SOL_Y+'" width="'+VW+'" height="'+(SOL_H+BODY_H+BASE_H)+'" fill="transparent" rx="1" style="transition:fill .15s;"/>');
     // パルス（未操作バルブのみ）
-    if(isUnconfigured){
-      p.push('<rect class="vslot-pulse" x="'+(vx+2)+'" y="'+(SOL_Y+2)+'" width="'+(VW-4)+'" height="'+(SOL_H+BODY_H+BASE_H-4)+'" fill="rgba(90,180,255,0.1)" rx="2"/>');
-    }
+    // 未設定の連は本体を黄色で表す（左の未選択と同じ注意色）
 
     if(isSlotOpt){
       // ── スロット占有オプションの描画（A1）──
@@ -8139,30 +8131,27 @@ function renderSVG(noRecenter) {
       }
       p.push(Tx(vcx,BODY_Y+BODY_H-14,String(iv+1),9,'#37475a'));
     } else if(isBlank){
-      p.push(R(vx,BODY_Y,VW,BODY_H+BASE_H,0,'#8090a0'));
-      p.push(Tx(vcx,BODY_Y+BODY_H/2+3,'BLANK',5.5,'#4a5868'));
-      p.push(Tx(vcx,BODY_Y+BODY_H/2+15,String(iv+1),9,'#5a6a7a'));
+      p.push(R(vx+4,BODY_Y+8,VW-8,BODY_H-16,2,'#e9edf1','#7d8fa1',1));
+      p.push(Ci(vcx,BODY_Y+15,2.2,'#ffffff','#7d8fa1',0.8));
+      p.push(Ci(vcx,BODY_Y+BODY_H-15,2.2,'#ffffff','#7d8fa1',0.8));
     } else {
       // ── ソレノイド描画（A1: 切換方式で描き分け）──
       var is2sol=(vType!=='single');
       var is3pos=(vType==='3cs'||vType==='3es'||vType==='3ps');
       var is4pos=(vType==='4pos'||vType==='dual'||vType==='3port');
       var ledCol = vSpec.lamp ? '#35d07a' : '#2a4258';  // ランプ付=緑点灯（A3）
+      // 本体: 3位置は色分け（CC 紫・EC 橙・PC 緑）、未設定は黄色。中央に英字の印
+      var vt2 = isUnconfigured ? PEND : (VTINT[vType] || ['#dfe7ef','#5d7388']);
+      p.push(R(vx+2,BODY_Y+1,VW-4,BODY_H-2,3,vt2[0],vt2[1],isUnconfigured||VTINT[vType]?1.2:0.9));
+      var upV = isUpper || vSpec.rtop==='R1';
+      p.push(vBadge(vcx, upV ? BODY_Y+BODY_H-17 : BODY_Y+BODY_H/2, VMARK[vType]||'', isUnconfigured ? '#b07d17' : (VTINT[vType] ? vt2[1] : '#33475b')));
       if(is2sol){
         var sw2=VW/2-3;
         p.push(R(vx+1,SOL_Y+3,sw2,SOL_H-6,2,'#223a52','#3a6078',0.7));
         p.push(Ci(vx+1+sw2-4,SOL_Y+7,1.8,ledCol));
         p.push(R(vx+VW/2+2,SOL_Y+3,sw2,SOL_H-6,2,'#1e3248','#3a5870',0.7));
         p.push(Ci(vx+VW/2+2+sw2-4,SOL_Y+7,1.8,vSpec.lamp?'#e0a030':'#3a3524'));
-        if(is3pos){
-          // 3位置: 中央にセンタ種別バッジ（C/E/P）＝スプリングセンタ表現
-          p.push(Ci(vcx,SOL_Y+SOL_H/2,5.5,'#5a4a90','#9a8ad0',1));
-          p.push(Tx(vcx,SOL_Y+SOL_H/2+2.2,CENTER_LBL[vType],6,'#efe8ff'));
-        }
-        if(is4pos){
-          p.push(R(vcx-8,SOL_Y+SOL_H/2-5,16,10,3,'#7a3060','#c070a0',1));
-          p.push(Tx(vcx,SOL_Y+SOL_H/2+2.2,'4P',6,'#ffd8ec'));
-        }
+
       } else {
         var sw1=VW-8;
         p.push(R(vx+4,SOL_Y+3,sw1,SOL_H-6,2,'#223a52','#3a6078',0.7));
@@ -8188,22 +8177,17 @@ function renderSVG(noRecenter) {
       // A/B ports in body (upper piping only)
       if(isUpper){
         var abY=BODY_Y+16;
-        p.push(xmark(vcx+8,abY,6));
+        p.push(fittingTop(vcx+8,abY,6));
         p.push(Tx(vcx+8,abY+10,'A',5,'#3060a0'));
-        p.push(xmark(vcx-8,abY,6));
+        p.push(fittingTop(vcx-8,abY,6));
         p.push(Tx(vcx-8,abY+10,'B',5,'#3060a0'));
         if(vSpec.portSize) p.push(Tx(vcx,abY+17,vSpec.portSize,4.5,'#3060a0'));
       }
-      // type label + number
-      p.push(Tx(vcx,BODY_Y+BODY_H/2-1,tLabels[vType]||'',6,'#3a5070'));
-      p.push(Tx(vcx,BODY_Y+BODY_H/2+13,String(iv+1),11,'#2a3a50'));
-      // accent bar: 未操作は白、操作済みは type color
-      var barCol = isUnconfigured ? 'rgba(255,255,255,0.45)' : vCol;
-      p.push(R(vx+4,BODY_Y+BODY_H-10,VW-8,7,2,barCol));
+
     }
 
     // selection ring
-    if(isSel) p.push(R(vx,SOL_Y,VW,SOL_H+BODY_H,0,'none','#2a70c8',2));
+    if(isSel) p.push(R(vx+0.5,SOL_Y-1.5,VW-1,SOL_H+BODY_H+3,4,'none','#2a70c8',2.4));
 
     p.push('</g>');
   }
@@ -8275,6 +8259,14 @@ function renderSVG(noRecenter) {
     var fvx=VX0+fv*VW;
     var fvcx=fvx+VW/2;
     var fBlank=(S.valveTypes[fv]||'single')==='blank';
+    var fSpec=getValveSpec(fv), fUp=(isUpper || fSpec.rtop==='R1') && !(fSpec.manifoldOpt||{}).slot;
+    if(fUp && !fBlank){
+      var fTop=V2_TOP-(spStacks[fv]||[]).length*SP_LAYER_H, vh2=22;
+      p.push(R(fvx+3,fTop-vh2,VW-6,vh2,2,'#dfe7ef','#5d7388',1));
+      [fvcx-8,fvcx+8].forEach(function(fx){ p.push(R(fx-4,fTop-vh2-14,8,14,1.5,'#ffffff','#5d7388',1)); p.push(R(fx-5.5,fTop-vh2-18,11,5,1.5,'#e3e9ef','#5d7388',0.9)); });
+      if(fv>0) p.push(L(fvx,V2_TOP,fvx,fBsY,C.baseBdr,0.7));
+      continue;
+    }
     if(fv>0) p.push(L(fvx,V2_TOP,fvx,fBsY,C.baseBdr,0.7));
     if(!fBlank){
       var aclr=isSide?C.abPort:'#304a62';
@@ -10289,6 +10281,7 @@ function simplifySvgText() {
   if (!svg || !svg.querySelector || !svg.querySelector('rect')) return;
   var ts = svg.querySelectorAll('text');
   for (var i = 0; i < ts.length; i++) {
+    if (ts[i].getAttribute('data-keep')) continue;
     var t = (ts[i].textContent || '').replace(/[\s←→]/g, '');
     if (t !== 'D側' && t !== 'U側') ts[i].parentNode.removeChild(ts[i]);
   }
@@ -10414,6 +10407,19 @@ function renderFormDownloads() {
     }
     return _fill.call(this, file);
   };
+})();
+
+// 構成図の「未設定（黄色）」: クリックしたバルブに加え、一括設定・品番からの逆引き・保存データの読込で決まった連も設定済みにする
+(function(){
+  function touchAll(){ for (var i = 0; i < (S.valveCount || 0); i++) _touchedValves.add(i); }
+  function wrap(name, after){
+    var f = window[name]; if (typeof f !== 'function') return;
+    window[name] = function(){ var r = f.apply(this, arguments); try { after.apply(this, arguments); renderSVG(true); } catch(e) {} return r; };
+  }
+  wrap('applyValveCsv', touchAll);
+  wrap('veBulkApply', touchAll);
+  wrap('applyState', touchAll);
+  wrap('veSet', function(idx){ if (idx != null && idx >= 0) _touchedValves.add(+idx); });
 })();
 </script>
 </body>
