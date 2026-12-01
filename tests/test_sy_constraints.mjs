@@ -57,11 +57,11 @@ new Function(
  __ex.getEportStationMax=getEportStationMax; __ex.getWiringLimits=getWiringLimits;
  __ex.getMountCode=getMountCode; __ex.getAbActualCode=getAbActualCode; __ex.AB_COMPAT=AB_COMPAT;
  __ex.getValveSpec=getValveSpec; __ex.veSet=veSet; __ex.renderAbPortBody=renderAbPortBody;
- __ex.updateMetalPeWrap=updateMetalPeWrap; __ex.getMixPortOpts=getMixPortOpts; __ex.parseManifoldPN=parseManifoldPN; __ex.getSiCommonRestriction=getSiCommonRestriction; __ex.getDefaultSlotElbowUnit=getDefaultSlotElbowUnit; __ex.getStationOptionIssues=getStationOptionIssues; __ex.parseMixAb=parseMixAb;`
+ __ex.updateMetalPeWrap=updateMetalPeWrap; __ex.getMixPortOpts=getMixPortOpts; __ex.parseManifoldPN=parseManifoldPN; __ex.getSiCommonRestriction=getSiCommonRestriction; __ex.getDefaultSlotElbowUnit=getDefaultSlotElbowUnit; __ex.getStationOptionIssues=getStationOptionIssues; __ex.parseMixAb=parseMixAb; __ex.parseValvePNText=parseValvePNText; __ex.getConnCablePN=getConnCablePN;`
 )(globalThis.document, globalThis.window, globalThis.alert, globalThis.localStorage,
   globalThis.navigator, globalThis.XLSX, globalThis.FileReader, globalThis.Blob, globalThis.URL, ex);
 
-const { S, buildPN, sanitizeAllValves, updateMountOptions, getBlockingDiscPN, getEx250MaxInputBlocks, getValvePN, backpressAllowed, getEportStationMax, getWiringLimits, getMountCode, getAbActualCode, AB_COMPAT, getValveSpec, veSet, renderAbPortBody, updateMetalPeWrap, getMixPortOpts, getSiCommonRestriction, getDefaultSlotElbowUnit, getStationOptionIssues, parseMixAb } = ex;
+const { S, buildPN, sanitizeAllValves, updateMountOptions, getBlockingDiscPN, getEx250MaxInputBlocks, getValvePN, backpressAllowed, getEportStationMax, getWiringLimits, getMountCode, getAbActualCode, AB_COMPAT, getValveSpec, veSet, renderAbPortBody, updateMetalPeWrap, getMixPortOpts, getSiCommonRestriction, getDefaultSlotElbowUnit, getStationOptionIssues, parseMixAb, parseValvePNText, getConnCablePN } = ex;
 const S0 = JSON.parse(JSON.stringify(S));
 
 let pass = 0, fail = 0;
@@ -507,6 +507,20 @@ console.log('════ v21) 混合取付 M10/M11 の口径記号（カタロ�
     S.base = 'mixed'; S.series = ser; S.pipe = pipe;
     ck(`v21 混合 SS5Y${ser}-M${pipe === '裏配管' ? 11 : 10} ${code} ${okExp ? '成立' : '不成立'}`, !!parseMixAb(code), okExp);
   }
+}
+console.log('════ v23) WEB版仕様書との突き合わせ（2026-12-01） ════');
+{
+  reset(); S.series = '5'; S.base = 'conn'; S.pipe = '横配管'; setCount(2);
+  getValveSpec(0).manual = 'G';
+  ck('v23 安全スライドロック G は末尾 -X13（カタログ p.423）', /^SY5100-5[A-Z]*G1-X13$/.test(getValvePN(0)), true);
+  const rv = x => { const r = parseValvePNText(x); return r && r.error ? 'NG' : 'OK'; };
+  ck('v23 逆引き SY5100-5UG1-X13 は成立', rv('SY5100-5UG1-X13'), 'OK');
+  ck('v23 逆引き SY5100-5UG1（-X13なし）は不成立', rv('SY5100-5UG1'), 'NG');
+  ck('v23 逆引き SY5100-5U1-X13（Gなし）は不成立', rv('SY5100-5U1-X13'), 'NG');
+  ck('v23 逆引き SY5100K-5U1（弾性体＋K）は不成立', rv('SY5100K-5U1'), 'NG');
+  ck('v23 逆引き SY5101K-5U1（メタル＋K）は成立', rv('SY5101K-5U1'), 'OK');
+  S.wiring = 'multi'; S.connCableLen = '050';
+  ck('v23 マルチコネクタのケーブル AXT100-MC26', getConnCablePN(), 'AXT100-MC26-050');
 }
 console.log(`結果: ${pass} passed / ${fail} failed`);
 process.exit(fail ? 1 : 0);

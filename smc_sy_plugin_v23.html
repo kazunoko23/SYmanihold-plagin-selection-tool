@@ -486,7 +486,10 @@ body{background:#e6ebf0;}
 .vap-pn.vap-warn{color:#c0392b;}
 .vap-pn.vap-blank{color:#94a3b8;}
 /* 左側ステップ: 未選択の注記 */
-.step-val.sv-unset{color:#d9480f;font-weight:700;}
+.step-val.sv-unset{color:#a37413;font-weight:700;}
+/* 未選択のステップは見出し帯を黄色に（管継手 選定ソフトと同じ注意色） */
+.step.pending > .step-hdr{background:#fdf6e3;border-radius:8px 8px 0 0;}
+.step.pending .step-num{background:#d9a441;}
 
 /* 右クリックメニュー・ドラッグ表示・公式仕様書ページへのリンク: 白地に統一 */
 .vctx-menu{background:#fff;border:1px solid #c9d5e1;box-shadow:0 8px 24px rgba(20,30,40,.18);}
@@ -3979,10 +3982,12 @@ function _getValvePN(idx) {
      （実証: SY5100-5U1=OK / SY5100-5U1-C8=NG。上配管形(pCode=3)は付ける: SY5130-5U1-C8=OK）。 */
   // v21: 主弁フッ素ゴム（オーダーメイド -X90・弾性体シールのみ。カタログ p.422-1）。v10〜v20 は画面で選べても品番に付いていなかった
   var x90 = (spec.fluoroRubber && (spec.seal || '0') === '0') ? '-X90' : '';
+  // 安全スライドロックマニュアル: マニュアル欄 G＋末尾 -X13（カタログ p.423「SY□□□…-□□G1-□-X13」・WEB版仕様書も G1-X13）
+  var x13 = (spec.manual === 'G') ? '-X13' : '';
   if (isUpper) {
-    return base + sfx + '-' + (spec.portSize||'--') + (spec.portScrew||'') + (spec.screw ? '-' + spec.screw : '') + x90;
+    return base + sfx + '-' + (spec.portSize||'--') + (spec.portScrew||'') + (spec.screw ? '-' + spec.screw : '') + x90 + x13;
   } else {
-    return base + sfx + (spec.screw ? '-' + spec.screw : '') + x90;
+    return base + sfx + (spec.screw ? '-' + spec.screw : '') + x90 + x13;
   }
 }
 
@@ -4221,8 +4226,8 @@ function veCommonElecRows(idx, spec) {
        「安全スライドロックマニュアル」は**マニュアル欄の記号Gではなく、オーダーメイド -X13**（カタログ p.423
        「安全スライドロックマニュアル／SY3000/5000/7000-X13」）。v11 は G を記号として持っていたが誤りで、
        品番確認でも SY3100-5UG1／SY5200-5UG1／SY7200-5UG1 は全てNG（D/E/F はOK）。 */
-    {v:'',l:'NL'},{v:'D',l:'D(ドライバ)'},{v:'E',l:'E(手動)'},{v:'F',l:'F(スライド)'},{v:'G',l:'G(旧: 安全スライドロック)',ok:false}
-  ], spec.manual||'', '※安全スライドロックマニュアルはマニュアル欄の記号ではなく、オーダーメイド「-X13」です（カタログp.423）。品番末尾に -X13 を付けてメーカーへ手配してください');
+    {v:'',l:'NL'},{v:'D',l:'D(ドライバ)'},{v:'E',l:'E(手動)'},{v:'F',l:'F(スライド)'},{v:'G',l:'G(安全スライドロック)'}
+  ], spec.manual||'', spec.manual === 'G' ? '※G はオーダーメイド。品番末尾に -X13 が付く（カタログ p.423）' : '');
   return html;
 }
 
@@ -4507,7 +4512,7 @@ function renderVeBulkBody() {
   html += veMkBulkRow('シール方式','seal',[{v:'0',l:'弾性体'},{v:'1',l:'メタル'}], spec);
   html += veMkBulkRow('コイル仕様','coil',[{v:'',l:'標準'},{v:'T',l:'T(節電)'}], spec);
   html += veMkBulkRow('マニュアル','manual',[
-    {v:'',l:'NL'},{v:'D',l:'D(ドライバ)'},{v:'E',l:'E(手動)'},{v:'F',l:'F(スライド)'},{v:'G',l:'G(安全スライドロック)',ok:false}
+    {v:'',l:'NL'},{v:'D',l:'D(ドライバ)'},{v:'E',l:'E(手動)'},{v:'F',l:'F(スライド)'},{v:'G',l:'G(安全スライドロック -X13)'}
   ], spec);
 
   // ── 取付ねじ（一括のみ）──
@@ -6214,11 +6219,13 @@ function getConnCablePN() {
     var lenNum = { '015': '1', '030': '2', '050': '3' }[len] || '2';
     if (poles) return 'AXT100-FC' + poles + '-' + lenNum;
   }
+  if (S.wiring === 'multi') return 'AXT100-MC26-' + len;
   return '—';
 }
 function getConnCableLabel() {
   var lenLbl = { '015': '1.5m', '030': '3m', '050': '5m' }[S.connCableLen || '030'];
   if (S.wiring === 'dsub') return 'DサブコネクタケーブルAss\'y（' + (S.connType === 'FW' ? 'IP67' : 'IP40') + '・' + lenLbl + (S.connCableInch ? '・インチ' : '') + '）';
+  if (S.wiring === 'multi') return 'マルチコネクタケーブルAss\'y（26極・' + lenLbl + '）';
   return 'フラットケーブルコネクタAss\'y（' + lenLbl + '）';
 }
 function setConnCableLen(v) { S.connCableLen = v; renderManifoldOptions(); updatePN(); }
@@ -6362,14 +6369,14 @@ function renderManifoldOptions() {
       + '</div>';
   }
 
-  // ── コネクタケーブルAss'y（Dサブ/フラット時のみ）──
-  if (S.wiring === 'dsub' || S.wiring === 'flat') {
+  // ── コネクタケーブルAss'y（Dサブ/フラット/マルチコネクタ）──
+  if (S.wiring === 'dsub' || S.wiring === 'flat' || S.wiring === 'multi') {
     var ccCnt = S.manifestOpts['conn_cable'] || 0;
     html += '<div style="border:1px solid var(--border);border-radius:6px;padding:6px 10px;background:#fff;margin-bottom:5px;">'
       + '<div style="display:flex;align-items:center;justify-content:space-between;">'
       + '<div style="flex:1;">'
       + '<div style="font-size:11px;font-weight:700;color:var(--text);">コネクタケーブルAss\'y</div>'
-      + '<div style="font-size:8px;color:#94a3b8;">' + (S.wiring === 'dsub' ? 'Dサブ25極用' + (S.connType === 'FW' ? '（IP67指定品）' : '（IP40）') : 'フラットケーブル用') + ' — 品番 <span style="font-family:var(--mono);color:#7c3aed;font-weight:700;">' + getConnCablePN() + '</span></div>'
+      + '<div style="font-size:8px;color:#94a3b8;">' + (S.wiring === 'dsub' ? 'Dサブ25極用' + (S.connType === 'FW' ? '（IP67指定品）' : '（IP40）') : S.wiring === 'multi' ? 'マルチコネクタ26極用' : 'フラットケーブル用') + ' — 品番 <span style="font-family:var(--mono);color:#7c3aed;font-weight:700;">' + getConnCablePN() + '</span></div>'
       + '</div>' + stepper('conn_cable', ccCnt) + '</div>'
       + (ccCnt > 0
         ? '<div style="font-size:8px;color:#64748b;margin-top:4px;">ケーブル長さ</div>'
@@ -6978,26 +6985,29 @@ function parseValvePNText(raw) {
   var typeMap = { '1':'single','2':'double','3':'3cs','4':'3es','5':'3ps','A':'4pos','B':'dual','C':'3port' };
   var lampRe = '(NZ|NS|Z|S|R|U)?';
   // 残圧排気弁付（…-5U1E）
-  if ((m = pn.match(new RegExp('^SY([57])30([01])([BK]?)(T?)-([56])' + lampRe + '(D|E|F|G)?1E(?:-([BKH]))?$')))) {
+  if ((m = pn.match(new RegExp('^SY([57])30([01])([BK]?)(T?)-([56])' + lampRe + '(D|E|F)?1E(?:-([BKH]))?$')))) {
     return { series: m[1], special: 'residual', type: '3cs', seal: m[2], pilotOpt: m[3], coil: m[4],
              voltage: m[5], lamp: m[6] || '', manual: m[7] || '', screw: m[8] || '' };
   }
   // 真空対応（SY□A0R…）
-  if ((m = pn.match(new RegExp('^SY([357])A([03])R(T?)-([56])' + lampRe + '(D|E|F|G)?1(?:-([A-Z0-9]+))?(?:-([BKH]))?$')))) {
+  if ((m = pn.match(new RegExp('^SY([357])A([03])R(T?)-([56])' + lampRe + '(D|E|F)?1(?:-([A-Z0-9]+))?(?:-([BKH]))?$')))) {
     return { series: m[1], special: 'vacuum', type: 'single', coil: m[3], voltage: m[4], lamp: m[5] || '',
              manual: m[6] || '', vacBport: m[7] || '', screw: m[8] || '' };
   }
   // 圧力センサ付き（…-P□）
-  if ((m = pn.match(new RegExp('^SY([57])([12345ABC])3([01])(R?)(H?)([BK]?)(T?)-([56])' + lampRe + '(D|E|F|G)?1-C6([FN]?)(?:-([BKH]))?-P([1-9])$')))) {
+  if ((m = pn.match(new RegExp('^SY([57])([12345ABC])3([01])(R?)(H?)([BK]?)(T?)-([56])' + lampRe + '(D|E|F)?1-C6([FN]?)(?:-([BKH]))?-P([1-9])$')))) {
     return { series: m[1], special: 'pressure', type: typeMap[m[2]], seal: m[3], pilot: m[4] ? 'R' : '',
              backpress: m[5], pilotOpt: m[6], coil: m[7], voltage: m[8], lamp: m[9] || '', manual: m[10] || '',
              portScrew: m[11] || '', screw: m[12] || '', sensorCount: m[13] };
   }
   // 通常バルブ
-  if ((m = pn.match(new RegExp('^SY([357])([12345ABC])([03])([01])(R?)(H?)([BK]?)(T?)-([56])' + lampRe + '(D|E|F|G)?1(?:-(C\\d+|N\\d+|M5|0[123])([FN]?))?(?:-([BKH]))?(?:-X90)?$')))) {
+  if ((m = pn.match(new RegExp('^SY([357])([12345ABC])([03])([01])(R?)(H?)([BK]?)(T?)-([56])' + lampRe + '(D|E|F|G)?1(?:-(C\\d+|N\\d+|M5|0[123])([FN]?))?(?:-([BKH]))?(?:-X90)?(?:-X13)?$')))) {
+    // 安全スライドロック: マニュアル G と末尾 -X13 は両方要る（カタログ p.423）。高圧 K はメタルシールのみ（品番確認 SY5100K=NG・SY5101K=OK）
+    if ((m[11] === 'G') !== /-X13$/.test(pn)) return { error: pn + ' は不成立（安全スライドロックはマニュアル G と末尾 -X13 の両方が要る: 例 SY5100-5UG1-X13）' };
+    if (m[7] === 'K' && m[4] === '0') return { error: pn + ' は不成立（高圧 K はメタルシールのみ: 例 SY5101K-5U1）' };
     return { series: m[1], type: typeMap[m[2]], upper: m[3] === '3', seal: m[4], pilot: m[5] ? 'R' : '',
              backpress: m[6], pilotOpt: m[7], coil: m[8], voltage: m[9], lamp: m[10] || '', manual: m[11] || '',
-             portSize: m[12] || '', portScrew: m[13] || '', screw: m[14] || '', fluoroRubber: /-X90$/.test(pn) };
+             portSize: m[12] || '', portScrew: m[13] || '', screw: m[14] || '', fluoroRubber: /-X90(-X13)?$/.test(pn) };
   }
   return { error: '解釈できません: ' + pn + '（例: SY3100-5U1 / SY3200R-5ZD1 / SY5300-5U1E）' };
 }
@@ -7347,6 +7357,7 @@ function updateSolMeter() {
 // 選択を即時補正する（個別パネルを開くまで不正品番がPN/Excelに出るのを防ぐ）
 function sanitizeAllValves() {
   if (!S.series) return;
+  for (var gi = 0; gi < (S.valveCount || 0); gi++) { var gs = getValveSpec(gi); if (gs.special && gs.manual === 'G') gs.manual = ''; }
   // v15: スペーサ/ブロック口径を継手仕様・シリーズの実在組合せに合わせる（JSON読込・一括設定・シリーズ変更経由の残留対策）
   for (var szi = 0; szi < (S.valveCount || 0); szi++) {
     var szo = (getValveSpec(szi).manifoldOpt) || {};
@@ -7368,7 +7379,7 @@ function sanitizeAllValves() {
     if (epSanEl && epSanEl.value !== 'D') epSanEl.value = 'D';
   }
   // コネクタケーブルAss'yはDサブ/フラット専用（配線切替時に解除）
-  if (S.manifestOpts && S.manifestOpts['conn_cable'] && S.wiring !== 'dsub' && S.wiring !== 'flat') {
+  if (S.manifestOpts && S.manifestOpts['conn_cable'] && S.wiring !== 'dsub' && S.wiring !== 'flat' && S.wiring !== 'multi') {
     delete S.manifestOpts['conn_cable'];
   }
   // EX245: SIユニットなし(0)は入出力モジュール④⑤とも無記号（カタログ ④⑤注記）
@@ -7630,6 +7641,13 @@ function updateCompatList() {
   }
   // v21: 金属ベース51型（裏配管形）に外部パイロット仕様は無い（カタログ型式表示「※裏配管形に外部パイロット仕様はありません」・
   //   SMC新方式仕様書 51型も R のバルブは「外部パイロットベースに変更が必要」）
+  // WEB版仕様書: マニホールドが内部パイロット（P,E 記号 無記号/S）だとバルブの外部パイロット R は選べない
+  var extMf = (S.wiring && EPORT_SPECIAL_WIRINGS.indexOf(S.wiring) >= 0) ? (S.eportPilot === 'ext') : (S.eportAssy === 'R');
+  if (!extMf && !(S.base === 'metal' && S.pipe === '裏配管')) {
+    var rSt = [];
+    for (var ri = 0; ri < (S.valveCount || 0); ri++) { var rs = getValveSpec(ri); if (!(rs.manifoldOpt || {}).slot && S.valveTypes[ri] !== 'blank' && !rs.special && rs.pilot === 'R') rSt.push(ri + 1); }
+    if (rSt.length) checks.push({ label: '外部パイロット(R)のバルブは外部パイロット仕様のマニホールド専用（' + rSt.join('・') + '連目）', ok: false });
+  }
   if (S.base === 'metal' && S.pipe === '裏配管') {
     var extN = 0;
     for (var ei = 0; ei < (S.valveCount || 0); ei++) { var es = getValveSpec(ei); if (!(es.manifoldOpt || {}).slot && S.valveTypes[ei] !== 'blank' && es.pilot === 'R') extN++; }
@@ -10241,9 +10259,10 @@ function refreshUnsetNotes() {
     if (st && st.style.display === 'none') continue;
     var done = sn.classList.contains('done');
     var t = (sv.textContent || '').trim();
-    if (done) { sv.classList.remove('sv-unset'); if (t === '未選択') sv.textContent = '—'; continue; }
+    if (done) { sv.classList.remove('sv-unset'); if (st) st.classList.remove('pending'); if (t === '未選択') sv.textContent = '—'; continue; }
     var unset = (t === '' || t === '—' || t === '未選択');
     sv.classList.toggle('sv-unset', unset);
+    if (st) st.classList.toggle('pending', unset);
     if (unset) sv.textContent = '未選択';
   }
 }
