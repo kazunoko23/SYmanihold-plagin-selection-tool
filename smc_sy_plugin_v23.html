@@ -601,6 +601,25 @@ a[href*="specs/manifold"][style*="background:#0d3458"]:hover{background:#eef2f6 
 .ve-seg.clk{cursor:pointer;}
 .ve-seg.clk:hover{border-color:#24527d;background:#eef2f6;}
 .ve-seg.empty .ve-seg-v{color:#b0bac4;}
+
+/* オプション一覧（ステップ10） */
+.opt-sum{border:1px solid var(--border);border-radius:6px;background:#fff;margin:6px 0;}
+.opt-sum-ttl{font-size:12px;font-weight:700;color:var(--text);padding:6px 10px 2px;}
+.opt-sum-row{display:flex;gap:8px;align-items:baseline;padding:4px 10px;border-top:1px solid #eef1f4;cursor:pointer;font-size:12px;color:#33475b;}
+.opt-sum-row:hover{background:#f2f6fa;}
+.opt-sum-row .w{min-width:46px;color:var(--sub);font-size:11px;}
+.opt-sum-row b{font-family:var(--mono);color:#24527d;font-weight:700;}
+.opt-sum-row .q{margin-left:auto;color:var(--sub);}
+.opt-sum-none{padding:4px 10px 8px;font-size:12px;color:var(--sub);}
+.opt-sum-hint{padding:4px 10px 8px;font-size:11px;color:var(--sub);line-height:1.7;border-top:1px solid #eef1f4;}
+
+/* 残っていた紺の塗り（インラインの暗い背景）を淡色に */
+[style*="background:#1e2940"],[style*="background:#1a2640"],[style*="background:#0d3458"],[style*="background:#071830"],
+[style*="background:#1e3a8a"],[style*="background:#1a3d6a"],[style*="background:#1e3a60"],[style*="background:#1e4070"]{background:#eef2f6 !important;border:1px solid #c9d5e1 !important;}
+[style*="background:#1e2940"] *,[style*="background:#1a2640"] *,[style*="background:#0d3458"],[style*="background:#0d3458"] *,[style*="background:#071830"] *,
+[style*="background:#1e3a8a"] *,[style*="background:#1a3d6a"] *,[style*="background:#1e3a60"] *,[style*="background:#1e4070"] *,
+[style*="background:#1e2940"],[style*="background:#1a2640"],[style*="background:#1e3a8a"],[style*="background:#1a3d6a"]{color:#24527d !important;}
+#pe-acc-pane .fit-note{padding:4px 12px 6px;}
 </style>
 </head>
 <body>
@@ -697,6 +716,9 @@ a[href*="specs/manifold"][style*="background:#0d3458"]:hover{background:#eef2f6 
 <div id="vctx-menu" class="vctx-menu" onmouseleave="hideValveMenu()">
   <div class="vctx-item" id="vctx-copy"   onclick="valveCtxCopy()">  <span class="vctx-icon">⎘</span>コピー</div>
   <div class="vctx-item disabled" id="vctx-paste" onclick="valveCtxPaste()"><span class="vctx-icon">⎗</span>貼り付け</div>
+  <div class="vctx-sep"></div>
+  <div class="vctx-item" onclick="var k=_vctxIdx;hideValveMenu();openOptFloat(k,'slot',null)"><span class="vctx-icon">▭</span>ブランキング・単独ブロック…</div>
+  <div class="vctx-item" onclick="var k=_vctxIdx;hideValveMenu();openOptFloat(k,'spacer',null)"><span class="vctx-icon">≡</span>スペーサ・背圧防止弁…</div>
   <div class="vctx-sep"></div>
   <div class="vctx-item" id="vctx-del"    onclick="valveCtxDelete()"><span class="vctx-icon">✕</span>リセット</div>
 </div>
@@ -6449,26 +6471,6 @@ function renderManifoldOptions() {
                     : '<div class="pe-acc-none">なし</div>')
       + '<div class="pe-acc-hint">構成図の両端（エンドプレート）の P・E ポートをクリックして設定</div></div>';
   }
-  // ── コネクタケーブルAss'y（Dサブ/フラット/マルチコネクタ）──
-  if (S.wiring === 'dsub' || S.wiring === 'flat' || S.wiring === 'multi') {
-    var ccCnt = S.manifestOpts['conn_cable'] || 0;
-    html += '<div style="border:1px solid var(--border);border-radius:6px;padding:6px 10px;background:#fff;margin-bottom:5px;">'
-      + '<div style="display:flex;align-items:center;justify-content:space-between;">'
-      + '<div style="flex:1;">'
-      + '<div style="font-size:11px;font-weight:700;color:var(--text);">コネクタケーブルAss\'y</div>'
-      + '<div style="font-size:8px;color:#94a3b8;">' + (S.wiring === 'dsub' ? 'Dサブ25極用' + (S.connType === 'FW' ? '（IP67指定品）' : '（IP40）') : S.wiring === 'multi' ? 'マルチコネクタ26極用' : 'フラットケーブル用') + ' — 品番 <span style="font-family:var(--mono);color:#7c3aed;font-weight:700;">' + getConnCablePN() + '</span></div>'
-      + '</div>' + stepper('conn_cable', ccCnt) + '</div>'
-      + (ccCnt > 0
-        ? '<div style="font-size:8px;color:#64748b;margin-top:4px;">ケーブル長さ</div>'
-          + chipRow([{v:'015',l:'1.5m'},{v:'030',l:'3m'},{v:'050',l:'5m'}], S.connCableLen || '030', 'setConnCableLen')
-          + (S.wiring === 'dsub'
-            ? '<div style="font-size:8px;color:#64748b;margin-top:4px;">サイズ表記</div>'
-              + chipRow([{v:false,l:'ミリ（無記号）'},{v:true,l:'インチ（N）'}], !!S.connCableInch, 'setConnCableInch')
-            : '')
-        : '')
-      + '</div>';
-  }
-
   // ── 銘板プレート（位置指定不要）──
   if (avail.indexOf('nameplate') >= 0) {
     var npCnt = S.manifestOpts['nameplate'] || 0;
@@ -6479,51 +6481,14 @@ function renderManifoldOptions() {
       + '</div>' + stepper('nameplate', npCnt) + '</div>';
   }
 
-  // ── 位置依存部品の案内（バルブ側で装着位置を指定）──
-  var posOpts = avail.filter(function(k){
-    return MANIFOLD_LEVEL_OPTS.indexOf(k) < 0 && k !== 'backpress_assy' && OPTION_DEFS[k];
-  });
-  if (posOpts.length > 0) {
-    html += '<div class="ve-sttl" style="margin-top:8px;">装着位置が必要なオプション <span style="font-size:8px;font-weight:400;color:#94a3b8;">（バルブをクリック → オプションタブで連を指定）</span></div>';
-    html += '<div style="display:flex;flex-direction:column;gap:3px;">';
-    posOpts.forEach(function(k) {
-      var def = OPTION_DEFS[k];
-      var assigned = countAssignedOpt(k);
-      html += '<div style="display:flex;align-items:center;justify-content:space-between;border:1px dashed var(--border);border-radius:6px;padding:5px 10px;background:#fafcff;">'
-        + '<div style="flex:1;">'
-        + '<div style="font-size:10px;font-weight:700;color:var(--text);">' + def.label
-        + (def.type==='slot' ? ' <span style="font-size:7px;color:#94a3b8;">1連占有</span>' : '') + '</div>'
-        + '<div style="font-size:8px;color:#94a3b8;">' + def.note + '</div>'
-        + '</div>'
-        + (assigned > 0
-          ? '<span style="font-size:9px;font-weight:800;color:#15803d;background:#f0fdf4;border-radius:8px;padding:2px 8px;">✓ ' + assigned + '箇所 装着済</span>'
-          : '<span style="font-size:8px;color:#94a3b8;">未使用</span>')
-        + '</div>';
-    });
-    html += '</div>';
-    html += '<div style="font-size:8px;color:#64748b;margin-top:4px;">※これらは装着する連（位置）が機能上必要なため、中央のマニホールド図でバルブをクリックし「オプション」タブから選択してください。装着位置はExcelの「マニホールド仕様書」シートに反映されます。</div>';
-  }
-
-  // 選択中オプションサマリー（マニホールドレベル分のみ）
-  var selected = MANIFOLD_LEVEL_OPTS.filter(function(k){ return (S.manifestOpts[k]||0) > 0; });
-  if (selected.length > 0) {
-    html += '<div style="margin-top:8px;background:#f0fdf4;border:1px solid #a7f3d0;border-radius:5px;padding:8px 10px;font-size:9px;color:#064e3b;line-height:1.8;">';
-    html += '<div style="font-weight:700;margin-bottom:2px;">✓ 選択中（マニホールド付属品）</div>';
-    selected.forEach(function(k) {
-      var def = OPTION_DEFS[k];
-      var pos = k==='silencer' ? (S.silencerSide ? '（' + ({U:'U側',D:'D側',B:'両側'}[S.silencerSide]) + '）' : '（側未選択⚠）')
-              : k==='plug' ? (S.plugTarget ? '（' + (S.plugTarget==='ab'?'A,B':'P,E') + 'ポート）' : '（対象未選択⚠）') : '';
-      if (def) html += def.label + pos + ' × ' + S.manifestOpts[k] + '個<br>';
-    });
-    html += '</div>';
-  }
+  if (typeof optSummaryHtml === 'function') html += optSummaryHtml();
 
   el.innerHTML = html;
 
   // sv10 更新
   var sv10 = document.getElementById('sv10');
   if (sv10) {
-    var totalSel = MANIFOLD_LEVEL_OPTS.reduce(function(a,k){ return a + (S.manifestOpts[k]||0); }, 0);
+    var totalSel = MANIFOLD_LEVEL_OPTS.reduce(function(a,k){ return a + (S.manifestOpts[k]||0); }, 0) + (typeof optStationItems === 'function' ? optStationItems().length : 0);
     sv10.textContent = totalSel > 0 ? totalSel + '個選択中' : '—';
   }
 }
@@ -8287,6 +8252,12 @@ function renderSVG(noRecenter) {
     p.push('</g>');
   }
 
+  // ブロッキングディスク: この連の D側の境目に小さな仕切り（上半分=SUP、下半分=EXH）
+  for (var bdi = 1; bdi < n; bdi++) {
+    var bdo = getValveSpec(bdi).manifoldOpt || {}, bdx = VX0 + bdi * VW;
+    if (bdo.blockingDiscSup) p.push(R(bdx-2, BASE_Y+2, 4, BASE_H/2-3, 1, '#33475b'));
+    if (bdo.blockingDiscExh) p.push(R(bdx-2, BASE_Y+BASE_H/2+1, 4, BASE_H/2-3, 1, '#8a5a3a'));
+  }
   // port holes in port strip (top view)
   for(var ip=0;ip<n;ip++){
     var pcx=VX0+ip*VW+VW/2;
@@ -8512,9 +8483,17 @@ function renderSVG(noRecenter) {
     var upAny = isUpper || (S.valveSpecs||[]).some(function(v){ return v && v.rtop==='R1'; });
     var abTop = V2_TOP - SP_H - (upAny ? 44 : 0);
     for (var hi = 0; hi < n; hi++) {
-      var hsp = getValveSpec(hi);
-      if ((S.valveTypes[hi]||'single') === 'blank' || (hsp.manifoldOpt||{}).slot) continue;
-      p.push('<rect class="wblk-hit" x="'+(VX0+hi*VW+1)+'" y="'+abTop+'" width="'+(VW-2)+'" height="'+(fBsY-abTop)+'" rx="3" onclick="openFitMenu('+hi+',event)"><title>'+(hi+1)+'連目の A,B継手（クリックで変更）</title></rect>');
+      var hsp = getValveSpec(hi), hx = VX0+hi*VW+1, stH = ((spStacks[hi]||[]).length)*SP_LAYER_H;
+      var hUp = isUpper || hsp.rtop==='R1';
+      if ((S.valveTypes[hi]||'single') !== 'blank' && !(hsp.manifoldOpt||{}).slot) {
+        if (hUp) p.push('<rect class="wblk-hit" x="'+hx+'" y="'+(V2_TOP-stH-44)+'" width="'+(VW-2)+'" height="'+(44-Math.min(10,44))+'" rx="3" onclick="openFitMenu('+hi+',event)"><title>'+(hi+1)+'連目の A,B継手（クリックで変更）</title></rect>');
+        else p.push('<rect class="wblk-hit" x="'+hx+'" y="'+V2_TOP+'" width="'+(VW-2)+'" height="'+(fBsY-V2_TOP)+'" rx="3" onclick="openFitMenu('+hi+',event)"><title>'+(hi+1)+'連目の A,B継手（クリックで変更）</title></rect>');
+      }
+      // スペーサ（バルブとベースの間）
+      var sH = Math.max(stH, 10);
+      p.push('<rect class="wblk-hit" x="'+hx+'" y="'+(V2_TOP-sH)+'" width="'+(VW-2)+'" height="'+sH+'" rx="2" onclick="openOptFloat('+hi+',\'spacer\',event)"><title>'+(hi+1)+'連目のスペーサ・背圧防止弁（クリックで設定）</title></rect>');
+      // ブロッキングディスク（この連の D側の境目）
+      if (hi > 0) p.push('<rect class="wblk-hit" x="'+(VX0+hi*VW-4)+'" y="'+BASE_Y+'" width="8" height="'+BASE_H+'" rx="2" onclick="openOptFloat('+hi+',\'disc\',event)"><title>'+hi+'連目と'+(hi+1)+'連目の境目: ブロッキングディスク（クリックで設定）</title></rect>');
     }
     [BX, BX+END_W+totalVW].forEach(function(ex){
       p.push('<rect class="wblk-hit" x="'+ex+'" y="'+V2_TOP+'" width="'+END_W+'" height="'+V2_H+'" rx="3" onclick="openPeMenu(\''+(ex===BX?'D':'U')+'\',event)"><title>クリックで P,Eポート（サイレンサ・プラグ）を設定</title></rect>');
@@ -10408,6 +10387,7 @@ function showWiringMenu(ev) {
   }
   html = html.replace(/<div class="wctx-cat">[^<]*<\/div>(?=<div class="wctx-cat">|$)/g, '');
   if (!html) return;
+  html += cableMenuHtml();
   menu.innerHTML = html;
   menu.classList.add('open');
   var x = ev ? ev.clientX : 100, y = ev ? ev.clientY : 100;
@@ -10954,16 +10934,16 @@ function setPeAcc(port, v) {
   if (typeof renderManifoldOptions === 'function') try { renderManifoldOptions(); } catch (e) {}
   renderPeMenu();
 }
-function closePeMenu() { var m = document.getElementById('pe-menu'); if (m) m.classList.remove('open'); _peSide = null; }
+function closePeMenu() { _peSide = null; closeStepFloat(); }
 function renderPeMenu() {
-  var m = document.getElementById('pe-menu'); if (!m || !_peSide) return;
+  var m = document.getElementById('pe-acc-pane'); if (!m || !_peSide) return;
   var k = _peSide, a = ((S.peAcc || {})[k]) || { P: '', E: '' }, open = _peOpenSides().indexOf(k) >= 0, bsil = _peBuiltinSil();
   function btn(port, v, label, sub, dis) {
     return '<div class="fit-opt' + ((a[port] || '') === v ? ' cur' : '') + (dis ? ' dis' : '') + '"' + (dis ? '' : ' onclick="setPeAcc(\'' + port + '\',\'' + v + '\')"') + '><b>' + label + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>';
   }
-  var html = '<div class="fit-hd"><span>' + k + '側の P,Eポート</span><button type="button" onclick="closePeMenu()">✕</button></div>';
+  var html = '<div class="step-float-sub">' + k + '側のサイレンサ・プラグ</div>';
   if (!open) {
-    html += '<div class="fit-note">この側は P,Eポートの取出しなし（取出位置 ' + ((document.getElementById('sel-eport') || {}).value || '') + '）</div>';
+    html += '<div class="fit-note">この側は P,Eポートの取出しなし（下の取出位置で ' + k + ' 側か両側を選ぶと設定できる）</div>';
   } else {
     html += '<div class="pe-row"><div class="pe-row-lbl">P ポート（供給）</div><div class="fit-opts" style="padding:0">'
       + btn('P', '', '継手', '配管する') + btn('P', 'plug', 'プラグ', getPlugPN('pe')) + '</div></div>';
@@ -10971,22 +10951,20 @@ function renderPeMenu() {
       + btn('E', '', '継手', '配管する', bsil) + btn('E', 'sil', 'サイレンサ', getSilencerPN(), bsil) + btn('E', 'plug', 'プラグ', getPlugPN('pe'), bsil) + '</div>'
       + (bsil ? '<div class="fit-note" style="padding:4px 0 0">サイレンサ内蔵の給排気ブロック（S）を選択中</div>' : '') + '</div>';
   }
-  html += '<span class="pe-link" onclick="closePeMenu();openStepFloat(7,event)">取出位置・給排気ブロックを変更…</span>';
+  html += '<div class="step-float-sub">取出位置・給排気ブロック</div>';
   m.innerHTML = html;
 }
 function openPeMenu(side, ev) {
-  if (ev) { ev.stopPropagation(); ev.preventDefault(); }
-  var m = document.getElementById('pe-menu');
-  if (!m) {
-    m = document.createElement('div'); m.id = 'pe-menu'; m.className = 'vctx-menu fit-menu';
-    document.body.appendChild(m);
-    document.addEventListener('mousedown', function(e){ var mm = document.getElementById('pe-menu'); if (mm && mm.classList.contains('open') && !mm.contains(e.target) && !(e.target.closest && e.target.closest('.wblk-hit'))) closePeMenu(); });
-    document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closePeMenu(); });
-  }
-  _peSide = side; renderPeMenu(); m.classList.add('open');
-  var x = ev ? ev.clientX : 200, y = ev ? ev.clientY : 200, r = m.getBoundingClientRect();
-  m.style.left = Math.max(8, Math.min(x + 10, window.innerWidth - r.width - 8)) + 'px';
-  m.style.top = Math.max(8, Math.min(y - 20, window.innerHeight - r.height - 8)) + 'px';
+  if (ev && ev.stopPropagation) { ev.stopPropagation(); ev.preventDefault(); }
+  openStepFloat([7], ev);
+  var fb = document.getElementById('step-float-body'); if (!fb) return;
+  var pane = document.createElement('div'); pane.id = 'pe-acc-pane';
+  fb.insertBefore(pane, fb.firstChild);
+  document.getElementById('step-float-ttl').textContent = side + '側の P,Eポート';
+  _peSide = side; renderPeMenu();
+  // 位置を取り直す（中身が増えたぶん）
+  var f = document.getElementById('step-float'), r = f.getBoundingClientRect();
+  if (r.bottom > window.innerHeight - 8) f.style.top = Math.max(8, window.innerHeight - r.height - 8) + 'px';
 }
 
 // ─── 一括の項目（電圧・保護回路・取付ねじ）は全連そろえる ───
@@ -11042,7 +11020,7 @@ function veSegPick(f, k) {
 }
 (function(){
   var _u = updatePN;
-  updatePN = function(){ try { syncPeAcc(); } catch (e) {} return _u.apply(this, arguments); };
+  updatePN = function(){ try { syncPeAcc(); } catch (e) {} var r = _u.apply(this, arguments); try { if (_peSide && document.getElementById('pe-acc-pane')) renderPeMenu(); } catch (e) {} return r; };
   // 品番入力で一括の項目が変わったら全連にそろえる
   var _c = vePnCommit;
   vePnCommit = function(){ var i = _vpIdx, r = _c.apply(this, arguments);
@@ -11059,6 +11037,100 @@ function veSegPick(f, k) {
     return r;
   };
 })();
+
+// ─── 浮き窓に任意の要素を移す（閉じると元へ戻す） ───
+function openElemFloat(el, title, ev) {
+  if (!el) return;
+  if (ev && ev.stopPropagation) { ev.stopPropagation(); ev.preventDefault(); }
+  closeStepFloat();
+  // 浮き窓の器を用意（openStepFloat と同じもの）
+  var f = document.getElementById('step-float');
+  if (!f) { var sn1 = document.getElementById('sn1'); openStepFloat(1, null); closeStepFloat(); f = document.getElementById('step-float'); }
+  var ph = document.createElement('div'); ph.className = 'step-moved'; ph.textContent = '別の窓で編集中';
+  el.parentNode.replaceChild(ph, el);
+  var fb = document.getElementById('step-float-body'); fb.innerHTML = ''; fb.appendChild(el);
+  _sfMoved = { list: [{ body: el, ph: ph }] };
+  document.getElementById('step-float-ttl').textContent = title || '';
+  f.hidden = false;
+  var x = ev && ev.clientX != null ? ev.clientX : Math.round(window.innerWidth * 0.45), y = ev && ev.clientY != null ? ev.clientY : 140, r = f.getBoundingClientRect();
+  f.style.left = Math.max(8, Math.min(x + 12, window.innerWidth - r.width - 8)) + 'px';
+  f.style.top = Math.max(8, Math.min(y - 40, window.innerHeight - r.height - 8)) + 'px';
+}
+// ─── 連のオプション（右の欄のオプションタブそのもの）を浮き窓で開く ───
+//   focus: 'slot'＝ブランキング・単独ブロック／'spacer'＝スペーサ・背圧防止弁／'disc'＝ブロッキングディスク
+function openOptFloat(i, focus, ev) {
+  if (i == null || i < 0) return;
+  if (ev && ev.stopPropagation) { ev.stopPropagation(); ev.preventDefault(); }
+  closeStepFloat();
+  if (_vpIdx !== i) openValvePopover(i, 0, 0);
+  veSetTab('opt');
+  var body = document.getElementById('ve-opt-body');
+  openElemFloat(body, (i + 1) + '連目のオプション', ev);
+  var target = null, all = body.querySelectorAll('.ve-sttl, div');
+  if (focus === 'slot') target = body.querySelector('.ve-sttl');
+  else if (focus === 'spacer') target = [].find.call(body.querySelectorAll('.ve-sttl'), function(e){ return /②|付属/.test(e.textContent); });
+  else if (focus === 'disc') target = [].filter.call(all, function(e){ return /ブロッキングディスク/.test(e.textContent) && e.children.length < 4; }).pop();
+  if (target) { target.scrollIntoView({ block: 'start' }); target.style.transition = 'background .3s'; target.style.background = '#fdf6e3'; setTimeout(function(){ target.style.background = ''; }, 1200); }
+}
+
+// ─── オプションの一覧（ステップ10） ───
+function optStationItems() {
+  var out = [];
+  function ser(i) { return (typeof stSeries === 'function') ? stSeries(i) : S.series; }
+  function add(i, label, fn, focus) { var pn = ''; try { pn = fn(); } catch (e) { pn = '—'; } out.push({ i: i, label: label, pn: String(pn || '—').replace(/（[^）]*）/g, ''), focus: focus }); }
+  for (var i = 0; i < (S.valveCount || 0); i++) {
+    var o = (getValveSpec(i) || {}).manifoldOpt || {}, ii = i;
+    if (o.slot) add(i, ({blanking:'ブランキングプレート',out_blanking:'出力付ブランキング',sup_block:"単独SUP.ブロック",exh_block:"単独EXH.ブロック"})[o.slot] || o.slot, (function(k){ return function(){ return getValvePN(k); }; })(ii), 'slot');
+    if (o.supSpacerPipe) add(i, '単独SUP.スペーサ', (function(k, oo){ return function(){ return getOptPN('sup_spacer', ser(k), { pipe: oo.supSpacerPipe, size: oo.supSpacerSize }); }; })(ii, o), 'spacer');
+    if (o.exhSpacerPipe) add(i, '単独EXH.スペーサ', (function(k, oo){ return function(){ return getOptPN('exh_spacer', ser(k), { pipe: oo.exhSpacerPipe, size: oo.exhSpacerSize }); }; })(ii, o), 'spacer');
+    if (o.residualStop) add(i, 'SUPストップ弁スペーサ', (function(k){ return function(){ return getOptPN('residual_stop', ser(k), {}); }; })(ii), 'spacer');
+    if (o.residualPerf) add(i, 'パーフェクトスペーサ', (function(k){ return function(){ return getOptPN('residual_perf', ser(k), {}); }; })(ii), 'spacer');
+    if (o.reducValve && o.reducValve.gauge) add(i, 'スペーサ形減圧弁', (function(k, oo){ return function(){ return buildReducValvePN(ser(k), oo.reducValve); }; })(ii, o), 'spacer');
+    if (o.backpressAssy && !S.backpressAssyAll) add(i, "背圧防止弁Ass'y", (function(k){ return function(){ return getBackpressAssyPN(ser(k)); }; })(ii), 'spacer');
+    if (o.blockingDiscSup) add(i, 'SUPブロッキングディスク', function(){ return getBlockingDiscPN(S.series, 'sup'); }, 'disc');
+    if (o.blockingDiscExh) add(i, 'EXHブロッキングディスク', function(){ return getBlockingDiscPN(S.series, 'exh'); }, 'disc');
+  }
+  return out;
+}
+function optSummaryHtml() {
+  var st = optStationItems(), rows = '';
+  st.forEach(function(x){
+    rows += '<div class="opt-sum-row" onclick="openOptFloat(' + x.i + ',\'' + x.focus + '\',event)"><span class="w">' + (x.i + 1) + '連目</span><span>' + x.label + '</span><b>' + x.pn + '</b></div>';
+  });
+  var ms = S.manifestOpts || {};
+  if (ms.conn_cable && typeof getConnCablePN === 'function') rows += '<div class="opt-sum-row" onclick="showWiringMenu(event)"><span class="w">配線部</span><span>' + (typeof getConnCableLabel === 'function' ? getConnCableLabel() : 'コネクタケーブル') + '</span><b>' + getConnCablePN() + '</b><span class="q">×' + ms.conn_cable + '</span></div>';
+  return '<div class="opt-sum"><div class="opt-sum-ttl">連ごとのオプション・ケーブル</div>' + (rows || '<div class="opt-sum-none">なし</div>')
+    + '<div class="opt-sum-hint">構成図で設定: バルブとベースの間＝スペーサ・背圧防止弁／ベースの連の境目＝ブロッキングディスク／バルブの右クリック＝ブランキング・単独ブロック／左端の配線部＝コネクタケーブル</div></div>';
+}
+
+// ─── 配線部メニューのコネクタケーブル ───
+function cableMenuHtml() {
+  if (typeof getConnCablePN !== 'function') return '';
+  if (['dsub', 'flat', 'multi'].indexOf(S.wiring) < 0) return '';
+  var cnt = (S.manifestOpts || {}).conn_cable || 0, len = S.connCableLen || '030';
+  var h = '<div class="wctx-cat">コネクタケーブル（' + (cnt ? getConnCablePN() : 'なし') + '）</div>';
+  [['', 'なし'], ['015', '1.5m'], ['030', '3m'], ['050', '5m']].forEach(function(o){
+    var cur = o[0] === '' ? !cnt : (cnt && len === o[0]);
+    h += '<div class="vctx-item' + (cur ? ' cur' : '') + '" onclick="setCableFromMenu(\'' + o[0] + '\',event)">' + o[1] + '</div>';
+  });
+  if (S.wiring === 'dsub' && cnt) h += '<div class="vctx-item' + (S.connCableInch ? ' cur' : '') + '" onclick="setCableInchFromMenu(event)">インチ表記（N）</div>';
+  return h;
+}
+function _cableRefresh(ev) {
+  try { renderManifoldOptions(); } catch (e) {}
+  updatePN();
+  var m = document.getElementById('wctx-menu');
+  var x = m ? parseInt(m.style.left, 10) : 200, y = m ? parseInt(m.style.top, 10) : 200;
+  showWiringMenu({ clientX: x, clientY: y, stopPropagation: function(){}, preventDefault: function(){} });
+}
+function setCableFromMenu(len, ev) {
+  if (ev) ev.stopPropagation();
+  if (!S.manifestOpts) S.manifestOpts = {};
+  if (!len) delete S.manifestOpts.conn_cable;
+  else { if (!S.manifestOpts.conn_cable) S.manifestOpts.conn_cable = 1; S.connCableLen = len; }
+  _cableRefresh(ev);
+}
+function setCableInchFromMenu(ev) { if (ev) ev.stopPropagation(); S.connCableInch = !S.connCableInch; _cableRefresh(ev); }
 </script>
 </body>
 </html>
