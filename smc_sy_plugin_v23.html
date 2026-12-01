@@ -560,6 +560,14 @@ a[href*="specs/manifold"][style*="background:#0d3458"]:hover{background:#eef2f6 
 /* マニホールド品番: 文字をクリックしてその仕様を変更 */
 .pn-ch{cursor:pointer;border-radius:3px;padding:0 1px;}
 .pn-ch:hover{background:#e6eef6;color:#24527d;box-shadow:inset 0 -2px 0 #24527d;}
+
+/* 品番コードの帯（P,E 給排気ブロック）: 紺の塗り → 淡色 */
+[style*="background:#1a2640"]{background:#eef2f6 !important;border:1px solid #c9d5e1 !important;}
+[style*="background:#1a2640"] *{color:#24527d !important;}
+/* マニホールド品番: 押しやすい区切り（仕様ごとの小箱） */
+.pn-chunk{display:inline-block;padding:1px 6px;margin:0 1px;border:1px solid #c9d5e1;border-radius:4px;background:#fff;cursor:pointer;line-height:1.5;}
+.pn-chunk:hover{background:#e6eef6;border-color:#24527d;color:#24527d;}
+.pn-dash{display:inline-block;padding:0 1px;color:var(--sub);}
 </style>
 </head>
 <body>
@@ -7991,6 +7999,30 @@ function renderSVG(noRecenter) {
     return R(cx-bw/2,cy-7.5,bw,15,7.5,'#ffffff',col,1.1)
       + '<text data-keep="1" x="'+cx+'" y="'+(cy+3.6)+'" text-anchor="middle" font-size="10" font-weight="700" fill="'+col+'" font-family="Noto Sans JP,sans-serif">'+t+'</text>';
   }
+  // A,B 継手の形と大きさ（口径記号から）
+  function abFitGeom(code, mf){
+    var c = String(code||''), dir = /^L/.test(c) ? 1 : /^B/.test(c) ? -1 : 0;
+    if (!c || c==='CM' || c==='LM' || c==='M') { dir = (c==='LM') ? 1 : 0; return { mm: 6, dir: dir, screw: false, none: !c }; }
+    if (/^(0[123]|M5)$/.test(c)) return { mm: c==='M5' ? 4 : 6 + (+c.charAt(1)) * 1.5, dir: 0, screw: true };
+    c = c.replace(/^[LBK]/, '').replace(/^C/, '');
+    var inch = /^N/.test(c), num = parseInt(c.replace(/^N/, ''), 10) || 6;
+    var mm = inch ? ({1:3.2, 3:4, 7:6.35, 9:8, 11:9.5}[num] || 6) : num;
+    return { mm: mm, dir: dir, screw: false };
+  }
+  function abFitFront(cx, cy, g, col, rowH){
+    var r = Math.min(8, 2.4 + g.mm * 0.48), o = '';
+    if (g.none) return Ci(cx, cy, r, '#ffffff', col, 0.8);
+    if (g.dir) { // エルボ: 継手の胴が上（L）または下（B）へ曲がり、先に管の口
+      var len = rowH * 0.62, y2 = cy - g.dir * len;
+      o += R(cx - r - 1, Math.min(cy, y2), 2 * r + 2, len, r, '#f1f4f7', col, 1);
+      o += Ci(cx, y2, r + 0.5, '#ffffff', col, 1.1) + Ci(cx, y2, r * 0.45, '#e3e9ef', col, 0.8);
+      o += Ci(cx, cy, r * 0.7, '#e3e9ef', col, 0.8);
+      return o;
+    }
+    if (g.screw) return Ci(cx, cy, r, '#f1f4f7', col, 1.1) + Ci(cx, cy, r * 0.6, 'none', col, 0.7);
+    // ストレート: 解放リング＋管の口
+    return Ci(cx, cy, r + 2, '#ffffff', col, 1.1) + Ci(cx, cy, r, '#e3e9ef', col, 0.9) + Ci(cx, cy, r * 0.45, '#ffffff', col, 0.8);
+  }
   function portHole(cx,cy,r,col,lbl){
     return Ci(cx,cy,r,C.port,col,1.3)
       +Ci(cx,cy,r+3.5,'none',col,0.45)
@@ -8330,20 +8362,11 @@ function renderSVG(noRecenter) {
     if(fv>0) p.push(L(fvx,V2_TOP,fvx,fBsY,C.baseBdr,0.7));
     if(!fBlank){
       var aclr=isSide?C.abPort:'#304a62';
-      p.push(portHole(fvcx,fAY+ROW_H/2,6,aclr,isSide?'B':null));
-      p.push(portHole(fvcx,fBY+ROW_H/2,6,aclr,isSide?'A':null));
-      // D3: エルボ継手の向き（L=上向き / B=下向き）
-      if(isSide && /^L\d/.test(S.abCode||'')){
-        p.push(L(fvcx+9,fAY+ROW_H/2,fvcx+13,fAY+ROW_H/2,aclr,1.2));
-        p.push(L(fvcx+13,fAY+ROW_H/2,fvcx+13,fAY+ROW_H/2-7,aclr,1.2));
-        p.push(L(fvcx+9,fBY+ROW_H/2,fvcx+13,fBY+ROW_H/2,aclr,1.2));
-        p.push(L(fvcx+13,fBY+ROW_H/2,fvcx+13,fBY+ROW_H/2-7,aclr,1.2));
-      } else if(isSide && /^B\d/.test(S.abCode||'')){
-        p.push(L(fvcx+9,fAY+ROW_H/2,fvcx+13,fAY+ROW_H/2,aclr,1.2));
-        p.push(L(fvcx+13,fAY+ROW_H/2,fvcx+13,fAY+ROW_H/2+7,aclr,1.2));
-        p.push(L(fvcx+9,fBY+ROW_H/2,fvcx+13,fBY+ROW_H/2,aclr,1.2));
-        p.push(L(fvcx+13,fBY+ROW_H/2,fvcx+13,fBY+ROW_H/2+7,aclr,1.2));
-      }
+      var fsp2=getValveSpec(fv), mixAb=(typeof isAbMix==='function') ? isAbMix() : (S.abCode==='CM'||S.abCode==='LM');
+      var fcode=(mixAb && fsp2.portSize) ? fsp2.portSize : (S.abCode||'');
+      var fg=abFitGeom(fcode, S.abCode);
+      p.push(abFitFront(fvcx, fAY+ROW_H/2, fg, aclr, ROW_H));
+      p.push(abFitFront(fvcx, fBY+ROW_H/2, fg, aclr, ROW_H));
     }
   }
 
@@ -10728,29 +10751,57 @@ function pnCharSteps(key, val, i) {
   if (/^A,B口径/.test(key)) return (dash >= 0 && i > dash) ? [9] : [8];
   return null;
 }
+// 品番の欄を仕様ごとのかたまりに分ける: [{t:文字列, st:[ステップ]}]
+function pnChunks(key, val) {
+  var out = [];
+  function push(t, st) { if (!t) return; out.push({ t: t, st: st }); }
+  function dashSplit(v, f) { var parts = v.split('-'); parts.forEach(function(pt, k){ if (k) out.push({ t: '-', st: null }); f(pt, k); }); }
+  if (/^シリーズ$/.test(key)) { push(val, [1]); return out; }
+  if (/^取付方法$/.test(key)) { push(val, [9]); return out; }
+  if (/P,Eポート口径|ねじの種類/.test(key)) { push(val, [7]); return out; }
+  if (key === '型式+配線') {
+    var tm = val.match(/^M?\d\dR?/), tl = tm ? tm[0].length : 0, rest = val.slice(tl);
+    push(val.slice(0, tl), [2, 3]);
+    var wm = rest.match(/^S[A-Z]?\d|^[A-Z]+/), wl = wm ? wm[0].length : 0;
+    push(rest.slice(0, wl), [4, 5]);
+    push(rest.slice(wl), [5, 4]);
+    return out;
+  }
+  if (/^連数/.test(key)) {
+    dashSplit(val, function(pt, k){
+      if (k) { push(pt, [9]); return; }
+      var m = pt.match(/^(S?)(\d+)(.*)$/);
+      if (!m) { push(pt, [6, 7]); return; }
+      push(m[1], [4, 5]); push(m[2], [6]); push(m[3], [7]);
+    });
+    return out;
+  }
+  if (/^A,B口径/.test(key)) { dashSplit(val, function(pt, k){ push(pt, k ? [9] : [8]); }); return out; }
+  return null;
+}
 function decoratePnSegs() {
   var boxes = document.querySelectorAll('.pn-seg-box');
   for (var b = 0; b < boxes.length; b++) {
     var kEl = boxes[b].querySelector('.pn-seg-key'), vEl = boxes[b].querySelector('.pn-seg-val');
     if (!kEl || !vEl || vEl.getAttribute('data-deco')) continue;
     var key = kEl.textContent.trim(), val = vEl.textContent;
-    if (!val || /[ぁ-んァ-ヶ一-龠（]/.test(val)) {           // 説明文の欄は欄ごと
-      var st0 = /P,Eポート口径|ねじの種類/.test(key) ? [7] : /取付方法/.test(key) ? [9] : null;
-      if (st0) { vEl.classList.add('pn-ch'); vEl.setAttribute('onclick', 'openStepFloat([' + st0 + '],event)'); vEl.title = 'クリックで変更'; }
-      vEl.setAttribute('data-deco', '1'); continue;
-    }
-    var html = '';
-    for (var i = 0; i < val.length; i++) {
-      var c = val.charAt(i), st = pnCharSteps(key, val, i);
-      var esc = c.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-      html += (st && c !== '-' && c !== '□') ? '<span class="pn-ch" onclick="openStepFloat([' + st + '],event)" title="クリックで変更">' + esc + '</span>' : esc;
-    }
-    vEl.innerHTML = html; vEl.setAttribute('data-deco', '1');
+    vEl.setAttribute('data-deco', '1');
+    if (!val || val === '—') continue;
+    var ch = /[ぁ-んァ-ヶ一-龠（]/.test(val) ? [{ t: val, st: /P,Eポート口径|ねじの種類/.test(key) ? [7] : /取付方法/.test(key) ? [9] : null }] : pnChunks(key, val);
+    if (!ch) continue;
+    vEl.innerHTML = ch.map(function(c){
+      var esc = c.t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      if (!c.st || c.t === "-") return '<span class="pn-dash">' + esc + '</span>';
+      return '<span class="pn-chunk" onclick="openStepFloat([' + c.st + '],event)" title="クリックで変更">' + esc + '</span>';
+    }).join('');
   }
 }
 (function(){
   var _u = updatePN;
-  updatePN = function(){ var r = _u.apply(this, arguments); try { decoratePnSegs(); } catch(e) {} return r; };
+  var _rq = 0;
+  updatePN = function(){ var r = _u.apply(this, arguments); try { decoratePnSegs(); } catch(e) {}
+    if (!_rq) _rq = setTimeout(function(){ _rq = 0; try { if (S.wiring) renderSVG(true); } catch(e) {} }, 0);
+    return r; };
 })();
 </script>
 </body>
