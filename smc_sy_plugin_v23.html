@@ -542,6 +542,18 @@ a[href*="specs/manifold"][style*="background:#0d3458"]:hover{background:#eef2f6 
 .ve-btn.sel,.ve-tab.active,.vp-type-btn.vp-active{background:#e6eef6 !important;color:#24527d !important;border-color:#24527d !important;font-weight:700;}
 #eport-combined-badge{background:#eef2f6 !important;border:1px solid #c9d5e1;}
 #eport-combined-badge *{color:#24527d !important;}
+
+/* 下のバルブ品番バーは廃止（品番は右の欄の上部で表示・入力）。全連の品番は中央上の帯のボタンから */
+#valve-pn-bar{display:none !important;}
+.all-pn-btn{height:26px;padding:0 10px;border:1px solid var(--border);border-radius:4px;background:#fff;color:#24527d;font-size:12px;cursor:pointer;margin-right:6px;}
+.all-pn-btn:hover,.all-pn-btn.active{background:#eef2f6;}
+.var-title-bar .valve-all-popup{top:calc(100% + 6px);bottom:auto;left:auto;right:0;width:360px;max-height:60vh;box-shadow:0 10px 24px rgba(20,30,40,.18);}
+/* 右の欄: 品番の区切り表示 */
+.ve-segs{grid-column:1 / -1;display:flex;flex-wrap:wrap;align-items:flex-end;gap:3px;}
+.ve-seg{border:1px solid #d9e1ea;background:#fff;border-radius:4px;padding:1px 7px;text-align:center;min-width:26px;}
+.ve-seg-k{font-size:10px;color:var(--sub);line-height:1.4;white-space:nowrap;}
+.ve-seg-v{font-family:var(--mono);font-size:14px;font-weight:700;color:#1f2a36;line-height:1.4;}
+.ve-seg-sep{font-family:var(--mono);color:var(--sub);padding:0 1px 3px;}
 </style>
 </head>
 <body>
@@ -918,7 +930,16 @@ a[href*="specs/manifold"][style*="background:#0d3458"]:hover{background:#eef2f6 
     <div class="var-title-val" id="var-title">
       <span style="color:#94a3b8;font-size:11px;font-family:var(--sans);">選定するとここに表示されます</span>
     </div>
-    <div style="margin-left:auto;display:flex;align-items:center;gap:4px;flex-shrink:0;">
+    <div style="margin-left:auto;display:flex;align-items:center;gap:4px;flex-shrink:0;position:relative;">
+      <button class="all-pn-btn" id="valve-all-btn" onclick="toggleValveAllPopup()" title="全連のバルブ品番を一覧で表示">全連の品番</button>
+      <div class="valve-all-popup" id="valve-all-popup">
+        <div class="valve-all-popup-hdr">
+          <span class="valve-all-popup-title">全連のバルブ品番</span>
+          <button class="valve-all-popup-close" onclick="closeValveAllPopup()">✕</button>
+        </div>
+        <div class="valve-all-popup-body" id="valve-all-popup-body"></div>
+      </div>
+
       <button class="rp-toggle" onclick="document.body.classList.toggle('rp-open')" title="選定情報・バルブ設定パネルの表示切替">選定情報</button>
       <button onclick="zoomSVG(-0.15)" title="縮小" style="width:26px;height:26px;border:1px solid var(--border);border-radius:4px;background:#fff;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;color:#64748b;">−</button>
       <span id="zoom-label" style="font-size:9px;font-family:var(--mono);color:#64748b;min-width:34px;text-align:center;">100%</span>
@@ -944,14 +965,7 @@ a[href*="specs/manifold"][style*="background:#0d3458"]:hover{background:#eef2f6 
     <!-- Left column -->
     <div class="valve-pn-left">
       <!-- 全連 popup (appears above button) -->
-      <div class="valve-all-popup" id="valve-all-popup">
-        <div class="valve-all-popup-hdr">
-          <span class="valve-all-popup-title">▲ 全連 バルブ品番</span>
-          <button class="valve-all-popup-close" onclick="closeValveAllPopup()">✕</button>
-        </div>
-        <div class="valve-all-popup-body" id="valve-all-popup-body"></div>
-      </div>
-      <button class="valve-pn-all-btn" id="valve-all-btn" onclick="toggleValveAllPopup()">▲ 全連</button>
+
       <div class="valve-pn-label">バルブ<br>品番</div>
     </div>
     <!-- Segment track: shows selected valve PN as labeled boxes -->
@@ -987,6 +1001,7 @@ a[href*="specs/manifold"][style*="background:#0d3458"]:hover{background:#eef2f6 
           <div class="ve-pn-msg" id="ve-pn-msg"></div>
           <div class="ve-head-act"><span id="ve-head-web"></span><button type="button" class="ve-mini-btn" onclick="vecopypn()">コピー</button></div>
         </div>
+        <div class="ve-segs" id="ve-segs"></div>
         <div class="ve-head-tags" id="ve-head-tags"></div>
       </div>
       <div class="ve-tab-bar">
@@ -8182,7 +8197,7 @@ function renderSVG(noRecenter) {
       // 本体: 3位置は色分け（CC 紫・EC 橙・PC 緑）、未設定は黄色。中央に英字の印
       var vt2 = isUnconfigured ? PEND : (VTINT[vType] || ['#dfe7ef','#5d7388']);
       p.push(R(vx+2,BODY_Y+1,VW-4,BODY_H-2,3,vt2[0],vt2[1],isUnconfigured||VTINT[vType]?1.2:0.9));
-      p.push(veRoomsSvg(vx+2,BODY_Y+1,VW-4,BODY_H-2,vType,isUnconfigured ? '#b07d17' : (VTINT[vType] ? vt2[1] : '#5d7388')));
+      if (typeof veRoomsSvg === 'function') p.push(veRoomsSvg(vx+2,BODY_Y+1,VW-4,BODY_H-2,vType,isUnconfigured ? '#b07d17' : (VTINT[vType] ? vt2[1] : '#5d7388')));
       p.push(vBadge(vcx, BODY_Y+BODY_H/2, VMARK[vType]||'', isUnconfigured ? '#b07d17' : (VTINT[vType] ? vt2[1] : '#33475b')));
       if(is2sol){
         var sw2=VW/2-3;
@@ -10631,6 +10646,47 @@ function veRoomsSvg(x, y, w, h, type, col) {
     o.push(L(cx, y + h - 1, cx, y2 + a, null, 1.1)); o.push(head(cx, y2, -1));
   }
   return o.join('');
+}
+
+// 右の欄: バルブ品番を区切って表示（旧・下のバルブ品番バーと同じ区切り）
+function veSegsRender(idx) {
+  var el = document.getElementById('ve-segs');
+  if (!el || idx == null || idx < 0) return;
+  var r = veSplitPN(String(getValvePN(idx) || '').replace(/（[^）]*）/g, ''));
+  if (!r) { try { r = getValveSegs(idx); } catch (e) {} }
+  if (!r || r.warn || !r.segs) { el.innerHTML = ''; return; }
+  el.innerHTML = r.segs.map(function(sg){
+    return sg.sep ? '<span class="ve-seg-sep">-</span>'
+      : '<span class="ve-seg"><span class="ve-seg-k">' + sg.key + '</span><br><span class="ve-seg-v">' + sg.val + '</span></span>';
+  }).join('');
+}
+(function(){
+  var _h = veHeadRender;
+  veHeadRender = function(idx){ var r = _h.apply(this, arguments); try { veSegsRender(idx); } catch(e) {} return r; };
+})();
+
+// バルブ品番を欄ごとに区切る（品番の並びどおり。読めない品番は null）
+function veSplitPN(pn) {
+  var segs = [], m;
+  function add(k, v) { if (v) segs.push({ key: k, val: v }); }
+  function sep() { segs.push({ sep: true }); }
+  if ((m = pn.match(/^(JSY[135])([12345ABC])([03])(0)(T?)-(5)(NZ|Z|U)(D|E)?(-R1)?$/))) {
+    add('シリーズ', m[1]); add('切換', m[2]); add('配管位置', m[3]); add('シール', m[4]); add('コイル', m[5]);
+    sep(); add('電圧', m[6]); add('保護回路', m[7]); add('マニュアル', m[8]);
+    if (m[9]) { sep(); add('上配管', 'R1'); }
+    return { segs: segs };
+  }
+  if ((m = pn.match(/^(SY[357])([12345ABC])([03])([01])(R?)(H?)([BK]?)(T?)-([56])(NZ|NS|Z|S|R|U)?(D|E|F|G)?(1)(?:-(C\d+|N\d+|M5|0[123])([FN]?))?(?:-([BKH]))?(?:-(X90))?(?:-(X13))?$/))) {
+    add('シリーズ', m[1]); add('切換', m[2]); add('配管位置', m[3]); add('シール', m[4]);
+    add('パイロット', m[5]); add('背圧防止', m[6]); add('パイロット弁', m[7]); add('コイル', m[8]);
+    sep(); add('電圧', m[9]); add('ランプ・サージ', m[10]); add('マニュアル', m[11]); add('固定', m[12]);
+    if (m[13]) { sep(); add('A,B口径', m[13]); add('ねじ', m[14]); }
+    if (m[15]) { sep(); add('取付ねじ', m[15]); }
+    if (m[16]) { sep(); add('オーダーメイド', m[16]); }
+    if (m[17]) { sep(); add('オーダーメイド', m[17]); }
+    return { segs: segs };
+  }
+  return null;
 }
 </script>
 </body>
