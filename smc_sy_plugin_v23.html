@@ -635,6 +635,13 @@ a[href*="specs/manifold"][style*="background:#0d3458"]:hover{background:#eef2f6 
 #ve-opt-body .ve-note{font-size:11px;margin-bottom:6px;}
 #ve-opt-body .ve-btn{font-size:12px;}
 #ve-opt-body > div > div[onclick],#ve-opt-body div[onclick][style*="border"]{padding-left:12px !important;}
+
+/* ステップ5（コネクタ詳細・SIユニット）: 次に選ぶ欄を黄色で示す */
+#conn-detail-body .sub-lbl.sub-next{background:#fdf6e3;border-radius:4px;padding:2px 6px;color:#8a5a00 !important;font-weight:700;}
+
+/* 浮き窓は見出しをつかんで動かせる */
+.step-float-hdr,.fit-hd{cursor:move;user-select:none;}
+.step-float-hdr button,.fit-hd button{cursor:pointer;}
 </style>
 </head>
 <body>
@@ -11177,6 +11184,109 @@ function toggleHitGuide() {
 }
 function _guideBtnSync() { var b = document.getElementById('guide-btn'); if (b) b.classList.toggle('on', hitGuideOn()); }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _guideBtnSync); else _guideBtnSync();
+
+// ─── 選んだあとに欄が上へ戻らないようにする（左の欄・浮き窓・右の欄のスクロール位置を保つ） ───
+(function(){
+  var SEL = ['.lp-scroll', '#step-float-body', '.rp-body'];
+  var saved = null, userScroll = false;
+  function snap() { return SEL.map(function(q){ var e = document.querySelector(q); return e ? [e, e.scrollTop] : null; }).filter(Boolean); }
+  function restore() {
+    if (!saved || userScroll) return;
+    saved.forEach(function(x){ if (x[0].isConnected && Math.abs(x[0].scrollTop - x[1]) > 30) x[0].scrollTop = x[1]; });
+  }
+  document.addEventListener('mousedown', function(e){
+    if (!e.target.closest || !e.target.closest(SEL.join(','))) { saved = null; return; }
+    saved = snap(); userScroll = false;
+  }, true);
+  document.addEventListener('click', function(e){
+    if (!saved) return;
+    // 欄の中で選んだ直後の描き直しで位置が変わったら戻す（自分で動かしたときは戻さない）
+    [0, 60, 250, 600].forEach(function(t){ setTimeout(restore, t); });
+    setTimeout(function(){ saved = null; }, 700);
+  }, true);
+  document.addEventListener('wheel', function(){ userScroll = true; }, { passive: true, capture: true });
+})();
+
+// ─── ステップ5: まだ選んでいない欄（次に選ぶ欄）だけを黄色にし、見出しに「次: ○○」を出す ───
+//   SIユニットなどを選び終えた欄は黄色を外す。全部選び終えるとステップの黄色も外れる（従来どおり）
+function _connGroupSelected(nodes) {
+  return nodes.some(function(n){
+    if (n.nodeType !== 1) return false;
+    var q = [n].concat([].slice.call(n.querySelectorAll('*')));
+    return q.some(function(e){
+      if (/\b(active|wc-active|sel|selected)\b/.test(e.className || '')) return true;
+      var st = e.getAttribute && e.getAttribute('style') || '';
+      return /border:1\.5px solid var\(--blue\)|background:#ebf3ff/.test(st) && e.hasAttribute('onclick');
+    });
+  });
+}
+function refreshConnNext() {
+  var body = document.getElementById('conn-detail-body'), sn = document.getElementById('sn5'), sv = document.getElementById('sv5');
+  if (!body || !sn || !sv) return;
+  body.querySelectorAll('.sub-lbl.sub-next').forEach(function(e){ e.classList.remove('sub-next'); });
+  var st = sn.closest('.step');
+  if ((st && st.style.display === 'none') || sn.classList.contains('done')) return;
+  var lbls = [].slice.call(body.querySelectorAll('.sub-lbl'));
+  for (var i = 0; i < lbls.length; i++) {
+    var nodes = [], n = lbls[i].nextElementSibling;
+    while (n && !(n.classList && n.classList.contains('sub-lbl')) && !n.querySelector('.sub-lbl')) { nodes.push(n); n = n.nextElementSibling; }
+    var hasChoice = nodes.some(function(x){ return x.querySelector && (x.hasAttribute('onclick') || x.querySelector('[onclick]')); });
+    if (!hasChoice) continue;
+    if (!_connGroupSelected(nodes)) {
+      lbls[i].classList.add('sub-next');
+      var name = lbls[i].textContent.replace(/^[\s①-⑳]+/, '').replace(/（.*$/, '').trim();
+      if (name) { sv.textContent = '次: ' + name; sv.classList.add('sv-unset'); if (st) st.classList.add('pending'); }
+      return;
+    }
+  }
+}
+(function(){
+  var _r = refreshUnsetNotes;
+  refreshUnsetNotes = function(){ var v5 = document.getElementById('sv5'); if (v5 && /^次: /.test(v5.textContent)) v5.textContent = '—'; var r = _r.apply(this, arguments); try { refreshConnNext(); } catch (e) {} return r; };
+})();
+
+// ─── 浮き窓（オプション・ステップ・継手など）を見出しでドラッグして動かせるようにする。
+//     開くときは押した場所の横（空いている側）に出して、押した所を隠さない ───
+(function(){
+  var drag = null;
+  document.addEventListener('mousedown', function(e){
+    var hd = e.target.closest && e.target.closest('.step-float-hdr, .fit-hd');
+    if (!hd || (e.target.closest && e.target.closest('button'))) return;
+    var win = hd.closest('.step-float, .vctx-menu'); if (!win) return;
+    var r = win.getBoundingClientRect();
+    drag = { win: win, dx: e.clientX - r.left, dy: e.clientY - r.top };
+    e.preventDefault(); e.stopPropagation();
+  }, true);
+  document.addEventListener('mousemove', function(e){
+    if (!drag) return;
+    var w = drag.win, r = w.getBoundingClientRect();
+    w.style.left = Math.max(0, Math.min(e.clientX - drag.dx, window.innerWidth - 60)) + 'px';
+    w.style.top = Math.max(0, Math.min(e.clientY - drag.dy, window.innerHeight - 40)) + 'px';
+  });
+  document.addEventListener('mouseup', function(){ drag = null; });
+})();
+function _floatBeside(win, ev) {
+  if (!win || !ev || ev.clientX == null) return;
+  var r = win.getBoundingClientRect(), x = ev.clientX, y = ev.clientY, gap = 36;
+  var right = window.innerWidth - x - gap, left = x - gap;
+  var lx = right >= r.width + 8 ? x + gap : (left >= r.width + 8 ? x - gap - r.width : Math.max(8, window.innerWidth - r.width - 8));
+  win.style.left = Math.max(8, lx) + 'px';
+  win.style.top = Math.max(8, Math.min(y - 60, window.innerHeight - r.height - 8)) + 'px';
+}
+(function(){
+  ['openStepFloat', 'openOptFloat', 'openPeMenu', 'openFitMenu', 'openElemFloat'].forEach(function(name){
+    var f = window[name]; if (typeof f !== 'function') return;
+    window[name] = function(){
+      var r = f.apply(this, arguments), ev = null;
+      for (var i = 0; i < arguments.length; i++) if (arguments[i] && arguments[i].clientX != null) ev = arguments[i];
+      try {
+        var sf = document.getElementById('step-float'), fm = document.getElementById('fit-menu');
+        if (name === 'openFitMenu') _floatBeside(fm, ev); else if (sf && !sf.hidden) _floatBeside(sf, ev);
+      } catch (e) {}
+      return r;
+    };
+  });
+})();
 </script>
 </body>
 </html>
