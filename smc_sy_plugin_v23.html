@@ -8268,11 +8268,11 @@ function renderSVG(noRecenter) {
     p.push('</g>');
   }
 
-  // ブロッキングディスク: この連の D側の境目に小さな仕切り（上半分=SUP、下半分=EXH）
+  // ブロッキングディスク: この連の D側の境目に小さな仕切り（上半分=SUP、下半分=EXH）。正面図にも仕切り線を出す（下の B2 の後）
   for (var bdi = 1; bdi < n; bdi++) {
     var bdo = getValveSpec(bdi).manifoldOpt || {}, bdx = VX0 + bdi * VW;
-    if (bdo.blockingDiscSup) p.push(R(bdx-2, BASE_Y+2, 4, BASE_H/2-3, 1, '#33475b'));
-    if (bdo.blockingDiscExh) p.push(R(bdx-2, BASE_Y+BASE_H/2+1, 4, BASE_H/2-3, 1, '#8a5a3a'));
+    if (bdo.blockingDiscSup) p.push(L(bdx, BASE_Y+1, bdx, BASE_Y+BASE_H/2-1, '#33475b', 3));
+    if (bdo.blockingDiscExh) p.push(L(bdx, BASE_Y+BASE_H/2+1, bdx, BASE_Y+BASE_H-1, '#8a5a3a', 3));
   }
   // port holes in port strip (top view)
   for(var ip=0;ip<n;ip++){
@@ -8495,6 +8495,17 @@ function renderSVG(noRecenter) {
       + '</g>');
   })();
 
+  // ブロッキングディスク（正面図）: 連の境目のベースに縦の仕切り線。SUP=濃灰・EXH=茶、両方なら2本
+  for (var fdi = 1; fdi < n; fdi++) {
+    var fdo = getValveSpec(fdi).manifoldOpt || {}, fdx = VX0 + fdi * VW;
+    var kinds = []; if (fdo.blockingDiscSup) kinds.push('#33475b'); if (fdo.blockingDiscExh) kinds.push('#8a5a3a');
+    kinds.forEach(function(col, ki){
+      var xx = fdx + (kinds.length > 1 ? (ki ? 2.5 : -2.5) : 0);
+      p.push(L(xx, V2_TOP - 3, xx, V2_TOP + V2_H + 3, col, 2.6));
+      p.push(L(xx - 3.5, V2_TOP - 3, xx + 3.5, V2_TOP - 3, col, 2));
+      p.push(L(xx - 3.5, V2_TOP + V2_H + 3, xx + 3.5, V2_TOP + V2_H + 3, col, 2));
+    });
+  }
   // 継手部分をクリック → 左のステップ（A,Bポート口径／P,Eポート）を構成図の上で開く
   (function(){
     var upAny = isUpper || (S.valveSpecs||[]).some(function(v){ return v && v.rtop==='R1'; });
