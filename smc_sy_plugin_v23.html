@@ -4388,6 +4388,27 @@ function veCommonElecRows(idx, spec) {
 
 
 // 品番コード→説明（カタログp.434準拠）
+// 個別設定のランプ・サージ（保護回路）。節電 T は Z/NZ のみ、SI の極性、他の連の極性（プラスとマイナスは混在不可）で絞る
+function syLampRow(idx, spec) {
+  var siR = getSiCommonRestriction(), T = spec.coil === 'T', other = (typeof lampOtherPolarity === 'function') ? lampOtherPolarity(spec) : '';
+  function ok(v) {
+    var plus = (v === 'S' || v === 'Z'), minus = (v === 'NS' || v === 'NZ');
+    if (T && v !== 'Z' && v !== 'NZ') return false;
+    if (siR === 'N' && !plus) return false;        // SI がプラスコモン固定 → S/Z のみ（sanitizeAllValves と同じ）
+    if (siR === 'P' && !minus) return false;       // SI がマイナスコモン固定 → NS/NZ のみ
+    if (siR === 'notN' && plus) return false;      // プラスコモン不可（無極性・マイナスは可）
+    if (other === 'plus' && minus) return false;
+    if (other === 'minus' && plus) return false;
+    return true;
+  }
+  var opts = [{v:'',l:'なし'},{v:'R',l:'R<small>サージ・無極性</small>'},{v:'U',l:'U<small>ランプ・無極性</small>'},
+              {v:'S',l:'S<small>サージ・＋</small>'},{v:'Z',l:'Z<small>ランプ・＋</small>'},{v:'NS',l:'NS<small>サージ・－</small>'},{v:'NZ',l:'NZ<small>ランプ・－</small>'}]
+    .map(function(o){ return { v: o.v, l: o.l, ok: ok(o.v) }; });
+  var notes = [];
+  if (T) notes.push('節電(T)はZ/NZのみ（無極性は不可）');
+  if (other) notes.push('他の連が' + (other === 'plus' ? 'プラス' : 'マイナス') + 'コモンのため' + (other === 'plus' ? 'マイナス' : 'プラス') + 'は不可（混在できない）');
+  return veBtnRow(idx, 'lamp', 'ランプ・サージ', opts, spec.lamp || '', notes.length ? '※' + notes.join(' / ') : null);
+}
 function lampCodeDesc(code) {
   return code==='R'?'サージ保護（無極性）'
        : code==='U'?'ランプ＋サージ保護（無極性）'
@@ -4416,7 +4437,7 @@ function veNormalSpecRows(idx, spec) {
   var isMixed  = isAbMix();
   var series   = S.series;
   var html = '<div class="ve-sttl">バルブ仕様</div>';
-  html += '<div class="ve-note" style="margin-bottom:4px;">電圧・ランプ/サージ・取付ねじは一括設定のみ。シール・マニュアルは個別変更可。</div>';
+  html += '<div class="ve-note" style="margin-bottom:4px;">電圧・取付ねじは一括設定のみ。シール・マニュアルは個別変更可。</div>';
   html += veBtnRow(idx,'seal','シール方式',[{v:'0',l:'弾性体'},{v:'1',l:'メタル'}], spec.seal||'0');
   html += veBtnRow(idx,'pilot','パイロット',[{v:'0',l:'内部'},{v:'R',l:'外部'}], spec.pilot||'0');
   var bpOK = backpressAllowed(series, spec);
@@ -4427,6 +4448,7 @@ function veNormalSpecRows(idx, spec) {
     {v:'',l:'標準'},{v:'B',l:'B(高速応答)'},{v:'K',l:'K(高圧)',ok:!isRubber}
   ], spec.pilotOpt||'', isRubber?'※K=メタルシールのみ':null);
   html += veBtnRow(idx,'coil','コイル仕様',[{v:'',l:'標準'},{v:'T',l:'T(節電)'}], spec.coil||'');
+  html += syLampRow(idx, spec);
   html += veBtnRow(idx,'manual','マニュアル',[
     {v:'',l:'NL'},{v:'D',l:'D(ドライバ)'},{v:'E',l:'E(手動)'},{v:'F',l:'F(スライド)'}
   ], spec.manual||'');
@@ -4465,12 +4487,13 @@ function veNormalSpecRows(idx, spec) {
 function veResidualSpecRows(idx, spec) {
   var isRubber = (spec.seal !== '1');
   var html = '<div class="ve-sttl">バルブ仕様（3位置CS・内部パイロット固定）</div>';
-  html += '<div class="ve-note" style="margin-bottom:4px;">電圧・ランプ/サージ・取付ねじは一括設定のみ。シール・マニュアルは個別変更可。</div>';
+  html += '<div class="ve-note" style="margin-bottom:4px;">電圧・取付ねじは一括設定のみ。シール・マニュアルは個別変更可。</div>';
   html += veBtnRow(idx,'seal','シール方式',[{v:'0',l:'弾性体'},{v:'1',l:'メタル'}], spec.seal||'0');
   html += veBtnRow(idx,'pilotOpt','パイロット弁OPT',[
     {v:'',l:'標準'},{v:'B',l:'B(高速応答)'},{v:'K',l:'K(高圧)',ok:!isRubber}
   ], spec.pilotOpt||'');
   html += veBtnRow(idx,'coil','コイル仕様',[{v:'',l:'標準'},{v:'T',l:'T(節電)'}], spec.coil||'');
+  html += syLampRow(idx, spec);
   html += veBtnRow(idx,'manual','マニュアル',[
     {v:'',l:'NL'},{v:'D',l:'D(ドライバ)'},{v:'E',l:'E(手動)'},{v:'F',l:'F(スライド)'}
   ], spec.manual||'');
@@ -4478,8 +4501,9 @@ function veResidualSpecRows(idx, spec) {
 }
 function veVacuumSpecRows(idx, spec) {
   var html = '<div class="ve-sttl">バルブ仕様（外部パイロット固定）</div>';
-  html += '<div class="ve-note" style="margin-bottom:4px;">電圧・ランプ/サージ・取付ねじは一括設定のみ。マニュアルは個別変更可。</div>';
+  html += '<div class="ve-note" style="margin-bottom:4px;">電圧・取付ねじは一括設定のみ。マニュアルは個別変更可。</div>';
   html += veBtnRow(idx,'coil','コイル仕様',[{v:'',l:'標準'},{v:'T',l:'T(節電)'}], spec.coil||'');
+  html += syLampRow(idx, spec);
   html += veBtnRow(idx,'manual','マニュアル',[
     {v:'',l:'NL'},{v:'D',l:'D(ドライバ)'},{v:'E',l:'E(手動)'},{v:'F',l:'F(スライド)'}
   ], spec.manual||'');
@@ -4493,7 +4517,7 @@ function veVacuumSpecRows(idx, spec) {
 function vePressureSpecRows(idx, spec) {
   var isRubber = (spec.seal !== '1');
   var html = '<div class="ve-sttl">バルブ仕様（上配管形固定）</div>';
-  html += '<div class="ve-note" style="margin-bottom:4px;">電圧・ランプ/サージ・取付ねじは一括設定のみ。シール・マニュアルは個別変更可。</div>';
+  html += '<div class="ve-note" style="margin-bottom:4px;">電圧・取付ねじは一括設定のみ。シール・マニュアルは個別変更可。</div>';
   html += veBtnRow(idx,'seal','シール方式',[{v:'0',l:'弾性体'},{v:'1',l:'メタル'}], spec.seal||'0');
   html += veBtnRow(idx,'pilot','パイロット',[{v:'0',l:'内部'},{v:'R',l:'外部'}], spec.pilot||'0');
   var bpOK2 = backpressAllowed(S.series, spec);
@@ -4504,6 +4528,7 @@ function vePressureSpecRows(idx, spec) {
     {v:'',l:'標準'},{v:'B',l:'B(高速応答)'},{v:'K',l:'K(高圧)',ok:!isRubber}
   ], spec.pilotOpt||'');
   html += veBtnRow(idx,'coil','コイル仕様',[{v:'',l:'標準'},{v:'T',l:'T(節電)'}], spec.coil||'');
+  html += syLampRow(idx, spec);
   html += veBtnRow(idx,'manual','マニュアル',[
     {v:'',l:'NL'},{v:'D',l:'D(ドライバ)'},{v:'E',l:'E(手動)'},{v:'F',l:'F(スライド)'}
   ], spec.manual||'');
@@ -11011,7 +11036,7 @@ function openPeMenu(side, ev) {
 }
 
 // ─── 一括の項目（電圧・保護回路・取付ねじ）は全連そろえる ───
-var VE_BULK_FIELDS = ['voltage','lamp','lampLamp','lampSurge','lampCommon','screw'];
+var VE_BULK_FIELDS = ['voltage','screw'];
 function veForceBulkFrom(idx) {
   var src = getValveSpec(idx);
   for (var i = 0; i < (S.valveCount || 0); i++) {
@@ -11286,6 +11311,50 @@ function _floatBeside(win, ev) {
       return r;
     };
   });
+})();
+
+// ─── 保護回路の極性: プラスコモン（S/Z）とマイナスコモン（NS/NZ）は同じマニホールドに混在できない。無極性（なし/R/U）はどちらとも混在可 ───
+function lampPolarity(l) { return (l === 'S' || l === 'Z') ? 'plus' : (l === 'NS' || l === 'NZ') ? 'minus' : ''; }
+function lampOtherPolarity(spec) {
+  var pol = '';
+  for (var i = 0; i < (S.valveCount || 0); i++) {
+    var sp = getValveSpec(i); if (sp === spec) continue;
+    var o = sp.manifoldOpt || {}; if (o.slot || (S.valveTypes[i] || 'single') === 'blank') continue;
+    var q = lampPolarity(sp.lamp || ''); if (q) { pol = q; break; }
+  }
+  return pol;
+}
+(function(){
+  var _g = getStationOptionIssues;
+  getStationOptionIssues = function(){
+    var out = _g.apply(this, arguments), pl = [], mi = [];
+    for (var i = 0; i < (S.valveCount || 0); i++) {
+      var sp = getValveSpec(i), o = sp.manifoldOpt || {}; if (o.slot || (S.valveTypes[i] || 'single') === 'blank') continue;
+      var q = lampPolarity(sp.lamp || ''); if (q === 'plus') pl.push(i + 1); if (q === 'minus') mi.push(i + 1);
+    }
+    if (pl.length && mi.length) out.push({ msg: '保護回路: プラスコモン（' + pl.join('・') + '連目）とマイナスコモンは同じマニホールドに混在できない（無極性とは混在可）', st: mi, warn: false });
+    return out;
+  };
+  // SY: 個別に選んだランプ記号から lampLamp/lampSurge/lampCommon をそろえる（従来の一括設定・補正と同じ状態に）。
+  //     節電 T を選んだとき、他の連がマイナスコモンなら NZ にする（プラスとマイナスを混在させない）
+  if (typeof deriveLampCode === 'function') {
+    var _vs = veSet;
+    veSet = function(idx, field, value){
+      var sp0 = getValveSpec(idx), r;
+      if (field === 'coil' && value === 'T' && lampOtherPolarity(sp0) === 'minus') sp0.lampCommon = 'NM';
+      r = _vs.apply(this, arguments);
+      var sp = getValveSpec(idx);
+      if (field === 'lamp') {
+        var v = sp.lamp || '';
+        sp.lampLamp = (v === 'U' || v === 'Z' || v === 'NZ'); sp.lampSurge = v !== '';
+        sp.lampCommon = (v === 'S' || v === 'Z') ? 'N' : (v === 'NS' || v === 'NZ') ? 'NM' : '';
+        try { updatePN(); renderVeIndBody(idx); renderSVG(true); } catch (e) {}
+      }
+      return r;
+    };
+  }
+  // 区切りの「ランプ・サージ／保護回路」は個別設定の行で選ぶ
+  if (typeof VE_SEG_FIELD !== 'undefined') { VE_SEG_FIELD['ランプ・サージ'] = 'lamp'; VE_SEG_FIELD['保護回路'] = 'lamp'; }
 })();
 </script>
 </body>
