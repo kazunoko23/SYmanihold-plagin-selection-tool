@@ -521,6 +521,13 @@ console.log('════ v23) WEB版仕様書との突き合わせ（2026-12-01
   ck('v23 逆引き SY5101K-5U1（メタル＋K）は成立', rv('SY5101K-5U1'), 'OK');
   S.wiring = 'multi'; S.connCableLen = '050';
   ck('v23 マルチコネクタのケーブル AXT100-MC26', getConnCablePN(), 'AXT100-MC26-050');
+  /* v24 追補(2026-12-11): EX120 SIなし(S30)のDIN取付に銘板+連数印字(A0)は不成立（品番確認 SS5Y3-10S30-02B-C2A0=NG／-C2B0・-C2D0・-C2AA=OK。EX600 S60 の A0 は OK） */
+  S.wiring = 'ex120'; S.ex120Si = '0'; S.mountMethod = 'din'; S.mountDinLen = '0'; S.mountPlate = true; S.mountPrint = true;
+  ck('v24 EX120 SIなし DIN 銘板+連数印字(A0)は出さない', getMountCode(), null);
+  S.mountPrint = false; ck('v24 EX120 SIなし DIN 銘板のみ B0', getMountCode(), 'B0');
+  S.mountPlate = false; ck('v24 EX120 SIなし DIN D0', getMountCode(), 'D0');
+  S.mountMethod = 'direct'; S.mountPlate = true; S.mountPrint = true; ck('v24 EX120 SIなし 直接取付 AA は可', getMountCode(), 'AA');
+  S.mountMethod = 'din'; S.wiring = 'ex600'; S.ex600Si = '0'; S.mountPlate = true; S.mountPrint = true; ck('v24 EX600 SIなし DIN A0 は可（品番確認 OK）', getMountCode(), 'A0');
 }
 console.log(`結果: ${pass} passed / ${fail} failed`);
 process.exit(fail ? 1 : 0);

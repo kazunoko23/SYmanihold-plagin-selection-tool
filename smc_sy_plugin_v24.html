@@ -1812,6 +1812,7 @@ function getMountCode() {
 
   // DINレール取付
   if (S.mountDinLen === null) return null;  // 長さ未選択
+  if (dinNoPlatePrint() && S.mountPlate && S.mountPrint) return null;  // EX120 SIなし: A0 は成立しない
   const sq = S.mountDinLen; // ''|'0'|'3'〜'24'
   if (S.mountPlate && S.mountPrint)  return 'A' + sq; // 銘板+連数印字
   if (S.mountPlate && !S.mountPrint) return 'B' + sq; // 銘板のみ
@@ -6575,6 +6576,7 @@ function setBackpressAssyAll(val) {
 
 // ════════════════════════════════════════════════════
 function renderMountBody() {
+  if (S.mountMethod === 'din' && dinNoPlatePrint() && S.mountPlate && S.mountPrint) S.mountPrint = false;  // EX120 SIなし: 銘板のみ（B0）へ
   // ハイライト method buttons
   ['direct','din'].forEach(m => {
     const el = document.getElementById('mth-'+m);
@@ -6716,11 +6718,12 @@ function renderMountBody() {
     opts.forEach(o => {
       const codeDisp = o.codeBase + (sq !== null ? sq : '□');
       const sel = sqReady && S.mountPlate===o.plate && S.mountPrint===o.print;
-      optHtml += `<div onclick="setMountOpt(${o.plate},${o.print})"
+      const noOpt = S.mountMethod === 'din' && o.print && dinNoPlatePrint();
+      optHtml += `<div onclick="${noOpt ? '' : `setMountOpt(${o.plate},${o.print})`}"
         style="display:flex;align-items:center;justify-content:space-between;
                border:1.5px solid ${sel?'var(--blue)':'var(--border)'};border-radius:6px;
-               padding:7px 12px;cursor:pointer;background:${sel?'#ebf3ff':'#fff'};transition:all .14s;">
-        <div style="font-size:11px;font-weight:600;color:${sel?'var(--blue)':'var(--text)'};">${o.label}</div>
+               padding:7px 12px;cursor:${noOpt?'default':'pointer'};opacity:${noOpt?.45:1};background:${sel?'#ebf3ff':'#fff'};transition:all .14s;">
+        <div style="font-size:11px;font-weight:600;color:${sel?'var(--blue)':'var(--text)'};">${o.label}${noOpt?'（EX120 SIなしでは選択不可）':''}</div>
         <div style="font-family:var(--mono);font-size:13px;font-weight:800;color:${sel?'var(--blue)':'#94a3b8'};">${codeDisp}</div>
       </div>`;
     });
@@ -6795,6 +6798,11 @@ function updateMountOptions() {
 /* v20: SIユニットなしでDINレール取付はD0のみ（レールは別手配）。SYカタログ p.124・p.194 の注記
    「SIユニットなしでDINレール取付が必要な場合はD0を選定」。SMC公式品番生成（THREES）の取付ルールと品番確認も一致:
    SS5Y3-10S30-02D-C2D・-C2D3・SS5Y3-10S0-02D-C2D=NG／-C2D0=OK。EX126(S40)・EX180(S80)のSIなしはDも成立（-C2D=OK）なので対象外 */
+/* v24: EX120 の SI ユニットなし（S30）でDINレール取付（D0）に「銘板＋連数印字」（A0）は付けられない。
+   品番確認: SS5Y3-10S30-02B-C2A0=NG／-C2B0・-C2D0・-C2AA=OK（EX500 S0・EX600 S60 の A0 は OK なので ex120 だけ） */
+function dinNoPlatePrint() {
+  return S.wiring === 'ex120' && S.ex120Si === '0';
+}
 function dinD0Only() {
   return (S.wiring === 'ex600' && S.ex600Si === '0')
       || (S.wiring === 'ex120' && S.ex120Si === '0')
