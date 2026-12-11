@@ -1798,12 +1798,14 @@ function getMountCode() {
   if (isConnUpper || isSimpleMount) {
     if (S.mountMethod === 'direct') return '';
     if (S.mountDinLen === null) return null;
-    // EX600+EP+上配管はD/D0のみ許可
-    if (isEx600EpUpper && S.mountDinLen !== '' && S.mountDinLen !== '0') return null;
+    // EX600+EP+上配管はD0のみ（カタログ p.513-1: 無記号／D0。品番確認でもEPは全て未登録）
+    if (isEx600EpUpper && S.mountDinLen !== '0') return null;
     return 'D' + S.mountDinLen;
   }
 
   if (S.mountMethod === 'direct') {
+    // EX245 は直接取付・オプションなし（カタログ p.514: 取付方法の欄なし。品番確認 -C6AA/-C6BA=NG）。他の配線から切り替えた時の銘板・連数印字の残りを出さない
+    if (S.wiring === 'ex245') return '';
     // 直接取付: オプションの組み合わせで3種
     if (S.mountPlate && S.mountPrint)  return 'AA'; // 銘板+連数印字
     if (S.mountPlate && !S.mountPrint) return 'BA'; // 銘板のみ
@@ -1813,6 +1815,7 @@ function getMountCode() {
   // DINレール取付
   if (S.mountDinLen === null) return null;  // 長さ未選択
   if (dinNoPlatePrint() && S.mountPlate && S.mountPrint) return null;  // EX120 SIなし: A0 は成立しない
+  if (S.wiring === 'ex600' && S.ex600Si === 'EP' && S.mountDinLen !== '0') return null;  // EX600 CIP Safety(EP): DINは D0/A0/B0 のみ（カタログ p.510-1）
   const sq = S.mountDinLen; // ''|'0'|'3'〜'24'
   if (S.mountPlate && S.mountPrint)  return 'A' + sq; // 銘板+連数印字
   if (S.mountPlate && !S.mountPrint) return 'B' + sq; // 銘板のみ
@@ -5653,7 +5656,7 @@ function buildPN() {
   const n = String(S.valveCount).padStart(2,'0');
   const isMetalBase = S.base === 'metal';
   // 金属ベースの外部パイロットは型式側に R を付加（例: 50R）。51型（裏配管）には外部パイロット設定なし
-  if (isMetalBase && S.eportAssy === 'R') typ = String(typ) + 'R';
+  if (isMetalBase && S.eportAssy === 'R' && S.pipe !== '裏配管') typ = String(typ) + 'R';
   let eport = getEportCode();
   if (isMetalBase) {
     // 金属ベースの P,E 取出位置は U/D/B のみ（S/R 記号は付かない。外部パイロットは型式側 R）
@@ -6638,9 +6641,15 @@ function renderMountBody() {
   } else {
     // DINレール取付
     const sq = S.mountDinLen;
-    // 上配管+EX600+CIP Safety(EP): D/D0のみ（DINレール金具付のみ）
+    // 上配管+EX600+CIP Safety(EP): D0のみ（カタログ p.513-1）
     const isEx600Ep = (S.wiring === 'ex600' && S.ex600Si === 'EP' && S.pipe === '上配管');
-    const siWarn = isSiNone
+    const isEpAny = (S.wiring === 'ex600' && S.ex600Si === 'EP');
+    const siWarn = isEpAny
+      ? `<div style="background:rgba(21,128,61,.06);border:1px solid rgba(21,128,61,.3);border-radius:5px;
+             padding:8px 10px;margin-bottom:8px;font-size:9px;color:#166534;line-height:1.6;">
+           &#9432; <strong>EX600 CIP Safety</strong>のDINレール取付は<strong>D0</strong>系（D0／A0／B0）のみです。レール品（L3参照）は別途手配となります。
+         </div>`
+      : isSiNone
       ? `<div style="background:rgba(234,118,0,.08);border:1px solid rgba(234,118,0,.3);border-radius:5px;
              padding:8px 10px;margin-bottom:8px;font-size:9px;color:#c47000;line-height:1.6;">
            &#9888; <strong>SIユニットなし</strong>でDINレール取付が必要な場合は
@@ -6649,12 +6658,12 @@ function renderMountBody() {
          </div>` : isEx600Ep
       ? `<div style="background:rgba(21,128,61,.06);border:1px solid rgba(21,128,61,.3);border-radius:5px;
              padding:8px 10px;margin-bottom:8px;font-size:9px;color:#166534;line-height:1.6;">
-           &#9432; <strong>EX600 CIP Safety + 上配管</strong>の取付方法は<strong>D（DINレール金具付）</strong>または<strong>D0（DINレール金具付・レールなし）</strong>のみです。
+           &#9432; <strong>EX600 CIP Safety + 上配管</strong>の取付方法は<strong>無記号（直接取付）</strong>または<strong>D0（DINレール金具付・レールなし）</strong>のみです。
          </div>` : '';
 
     // D/D0 選択（EX600 SIユニットなしはD0のみ＝レール品は別途手配）
     let lenHtml = isEx600Ep
-      ? `<div style="font-size:9px;font-weight:700;color:#94a3b8;letter-spacing:.1em;font-family:var(--mono);margin-bottom:4px;">DINレール（D / D0のみ）</div>`
+      ? `<div style="font-size:9px;font-weight:700;color:#94a3b8;letter-spacing:.1em;font-family:var(--mono);margin-bottom:4px;">DINレール（D0のみ）</div>`
       : isSiNone
       ? `<div style="font-size:9px;font-weight:700;color:#94a3b8;letter-spacing:.1em;font-family:var(--mono);margin-bottom:4px;">DINレール（D0のみ）</div>`
       : `<div style="font-size:9px;font-weight:700;color:#94a3b8;letter-spacing:.1em;font-family:var(--mono);margin-bottom:4px;">DINレール長さ（□）</div>`;
@@ -6805,6 +6814,7 @@ function dinNoPlatePrint() {
 }
 function dinD0Only() {
   return (S.wiring === 'ex600' && S.ex600Si === '0')
+      || (S.wiring === 'ex600' && S.ex600Si === 'EP')   // CIP Safety: カタログの取付方法は 無記号/AA/BA/D0/A0/B0 のみ
       || (S.wiring === 'ex120' && S.ex120Si === '0')
       || (S.wiring === 'ex500' && S.ex500Si === '0');
 }

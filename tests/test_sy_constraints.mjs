@@ -528,6 +528,18 @@ console.log('════ v23) WEB版仕様書との突き合わせ（2026-12-01
   S.mountPlate = false; ck('v24 EX120 SIなし DIN D0', getMountCode(), 'D0');
   S.mountMethod = 'direct'; S.mountPlate = true; S.mountPrint = true; ck('v24 EX120 SIなし 直接取付 AA は可', getMountCode(), 'AA');
   S.mountMethod = 'din'; S.wiring = 'ex600'; S.ex600Si = '0'; S.mountPlate = true; S.mountPrint = true; ck('v24 EX600 SIなし DIN A0 は可（品番確認 OK）', getMountCode(), 'A0');
+  /* v24 追補2(2026-12-11): 品番確認 NG の残り。EX245 は直接取付のみ（-C6AA/-C6BA=NG）・EX600 EP は取付 無記号/AA/BA/D0/A0/B0 のみ（カタログ p.510-1・513-1）・金属51型に外部パイロットなし */
+  S.wiring = 'ex245'; S.mountMethod = 'direct'; S.mountPlate = true; S.mountPrint = true; ck('v24b EX245 直接取付 AA は出さない', getMountCode(), '');
+  S.mountPrint = false; ck('v24b EX245 直接取付 BA は出さない', getMountCode(), '');
+  S.wiring = 'ex600'; S.ex600Si = 'EP'; S.pipe = '横配管'; S.base = 'conn'; S.mountMethod = 'din'; S.mountPlate = false; S.mountPrint = false;
+  S.mountDinLen = '5'; ck('v24b EX600 EP DIN D5 は出さない', getMountCode(), null);
+  S.mountDinLen = ''; ck('v24b EX600 EP DIN D は出さない', getMountCode(), null);
+  S.mountDinLen = '0'; ck('v24b EX600 EP DIN D0', getMountCode(), 'D0');
+  S.mountPlate = true; S.mountPrint = true; ck('v24b EX600 EP DIN A0', getMountCode(), 'A0');
+  S.mountPrint = false; ck('v24b EX600 EP DIN B0', getMountCode(), 'B0');
+  S.mountMethod = 'direct'; S.mountPrint = true; ck('v24b EX600 EP 直接取付 AA は可', getMountCode(), 'AA');
+  S.pipe = '上配管'; S.mountMethod = 'din'; S.mountDinLen = ''; ck('v24b EX600 EP 上配管 D は出さない', getMountCode(), null);
+  S.mountDinLen = '0'; ck('v24b EX600 EP 上配管 D0', getMountCode(), 'D0');
 }
 console.log(`結果: ${pass} passed / ${fail} failed`);
 process.exit(fail ? 1 : 0);
